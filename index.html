@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17202a">
+<title>CCAR-F Path</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CCAR-F Path">
+<style>
+/*
+VOICE: a patient coach — short, warm, exact; never chatty.
+IDEA: a trail map. Units are stations on one line you walk from basic to advanced.
+PICTURE: the path itself — a winding line of lesson stops, the current stop glowing.
+COLOUR and TYPE: white ground, deep ink, one coral accent for "you are here"; green/red only for right/wrong. System UI font for offline use.
+LAYOUT: one phone column, max 560px; sticky top bar; bottom sheet for feedback.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#101418);--ink:light-dark(#17202a,#eef1f4);--muted:light-dark(#5b6670,#a3adb6);
+--line:light-dark(#e3e7ea,#2a3138);--soft:light-dark(#f3f5f6,#1a2026);--accent:light-dark(#e4572e,#ff7a52);--accent-soft:light-dark(#fde8e1,#3a221b);
+--good:light-dark(#1e8e5a,#4cc38a);--good-soft:light-dark(#e3f4ea,#16301f);--bad:light-dark(#c93838,#ff6b6b);--bad-soft:light-dark(#fbe6e6,#3a1c1c);
+--lock:light-dark(#c4cbd1,#3b444c);--code:light-dark(#f4f1ec,#1c2228)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em}
+code{background:var(--code);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+#app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+.top .grow{flex:1}
+.stat{display:flex;align-items:center;gap:5px;font-weight:700;font-size:15px}
+.stat svg{width:20px;height:20px}
+.iconbtn{background:none;border:0;width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
+.iconbtn:focus-visible,.btn:focus-visible,.opt:focus-visible,.chip:focus-visible,.stop:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.iconbtn svg{width:24px;height:24px}
+.bar{flex:1;height:12px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .3s}
+.hearts{display:flex;gap:2px}
+.hearts svg{width:20px;height:20px}
+main{flex:1;padding:16px}
+h1{font-size:28px;line-height:1.1;margin:8px 0 6px;text-wrap:balance}
+h2{font-size:21px;line-height:1.2;margin:0 0 8px;text-wrap:balance}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.btn{display:block;width:100%;min-height:52px;border:0;border-radius:14px;font-weight:700;font-size:17px;background:var(--accent);color:#fff;padding:12px 16px}
+.btn:disabled{background:var(--lock);color:light-dark(#fff,#7d868e);cursor:default}
+.btn.ghost{background:none;color:var(--ink);border:2px solid var(--line)}
+.btn.good{background:var(--good)}.btn.bad{background:var(--bad)}
+.stack{display:grid;gap:10px}
+/* path */
+.unit{margin:6px 0 26px}
+.unithead{border-radius:16px;padding:14px 16px;background:var(--ink);color:var(--bg)}
+.unithead.locked{background:var(--soft);color:var(--muted)}
+.unithead b{display:block;font-size:13px;opacity:.75;font-weight:600}
+.unithead span{display:block;font-size:19px;font-weight:700;line-height:1.2;margin:2px 0}
+.unithead small{font-size:13px;opacity:.8}
+.trail{position:relative;padding:8px 0}
+.trail svg.line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stoprow{position:relative;height:96px;display:flex;align-items:center}
+.stop{position:absolute;width:72px;height:72px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--soft);box-shadow:0 6px 0 var(--line);transform:translateX(-50%)}
+.stop svg{width:30px;height:30px}
+.stop.done{background:var(--good);color:#fff;box-shadow:0 6px 0 light-dark(#15693f,#2a7a54)}
+.stop.next{background:var(--accent);color:#fff;box-shadow:0 6px 0 light-dark(#a8381a,#b84a2c)}
+.stop.next::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:3px solid var(--accent);opacity:.45;animation:pulse 1.8s ease-out infinite}
+.stop.lock{color:var(--muted)}
+.stop.cp{border-radius:18px}
+.stoplabel{position:absolute;font-size:13px;font-weight:600;max-width:42%;line-height:1.25}
+@keyframes pulse{0%{transform:scale(.9);opacity:.6}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.stop.next::after{animation:none}.bar i{transition:none}}
+.lockedlist{display:grid;gap:8px;margin-top:10px}
+.lockedlist div{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+.lockedlist div span:last-child{color:var(--muted);white-space:nowrap;font-size:13px}
+.reviewcard{display:flex;gap:12px;align-items:center;padding:14px;border:2px solid var(--line);border-radius:16px;margin-bottom:18px;background:none;width:100%;text-align:left}
+.reviewcard svg{width:36px;height:36px;flex:none;color:var(--accent)}
+/* lesson */
+.label{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:.01em;margin-bottom:6px}
+.scen{display:inline-block;font-size:13px;font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:3px 9px;margin-bottom:8px}
+.card{border:2px solid var(--line);border-radius:18px;padding:18px}
+.card p{margin:0 0 10px;white-space:pre-line}
+pre{background:var(--code);border-radius:12px;padding:12px;overflow-x:auto;margin:10px 0 0;font-size:13px;line-height:1.45}
+pre code{background:none;padding:0;font-size:inherit}
+.opt{display:block;width:100%;text-align:left;min-height:52px;padding:12px 14px;border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;background:var(--bg)}
+.opt.sel{border-color:var(--accent);background:var(--accent-soft)}
+.opt.right{border-color:var(--good);background:var(--good-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.opt:disabled{cursor:default}
+.codeopt{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px;padding:9px 12px;border-bottom-width:2px;border-radius:10px}
+.tfrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tfrow .opt{text-align:center;font-weight:700}
+.claim{font-size:19px;font-weight:600;line-height:1.35;padding:18px;border-radius:16px;background:var(--soft);margin-bottom:14px}
+.matchgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.matchgrid .col{display:grid;gap:10px;align-content:start}
+.chip{min-height:52px;padding:10px;border:2px solid var(--line);border-bottom-width:4px;border-radius:12px;background:var(--bg);font-size:14px;line-height:1.3;text-align:center}
+.chip.sel{border-color:var(--accent);background:var(--accent-soft)}
+.chip.ok{border-color:var(--good);background:var(--good-soft);color:var(--good);opacity:.7}
+.chip.no{border-color:var(--bad);background:var(--bad-soft);animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.slots{min-height:64px;border:2px dashed var(--line);border-radius:14px;padding:8px;display:grid;gap:8px;margin-bottom:14px}
+.slots .chip,.pool .chip{text-align:left;display:flex;gap:10px;align-items:center}
+.slots .num{font-weight:800;color:var(--accent);flex:none}
+.pool{display:grid;gap:8px}
+.sentence{font-size:19px;line-height:2.1;margin-bottom:16px}
+.blank{display:inline-block;min-width:88px;border:0;border-bottom:3px solid var(--line);background:none;padding:0 6px;font-weight:700;color:var(--accent);min-height:36px;vertical-align:baseline}
+.blank.filled{border-bottom-color:var(--accent)}
+.bank{display:flex;flex-wrap:wrap;gap:8px}
+.bank .chip{min-height:44px;padding:8px 14px}
+.bank .chip.used{visibility:hidden}
+.designs{display:grid;gap:10px}
+.designs .opt b{display:block;margin-bottom:4px}
+.foot{position:sticky;bottom:0;background:var(--bg);padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet{padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-top:0;position:sticky;bottom:0}
+.sheet.good{background:var(--good-soft)}.sheet.bad{background:var(--bad-soft)}
+.sheet h3{margin:0 0 6px;font-size:20px;display:flex;align-items:center;gap:8px}
+.sheet.good h3{color:var(--good)}.sheet.bad h3{color:var(--bad)}
+.sheet h3 svg{width:26px;height:26px}
+.sheet p{margin:0 0 12px;font-size:15px}
+.sheet .ans{font-size:14px;margin:-4px 0 12px}
+.center{text-align:center}
+.big{font-size:44px;font-weight:800;line-height:1;margin:6px 0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.kpis div{border:2px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
+.kpis b{display:block;font-size:22px}
+.kpis span{font-size:13px;color:var(--muted)}
+.note{border-left:4px solid var(--accent);background:var(--soft);padding:10px 12px;border-radius:0 10px 10px 0;font-size:14px;margin-top:12px}
+.srcs{font-size:14px;margin-top:12px}
+.srcs a{color:var(--accent);overflow-wrap:anywhere}
+textarea{width:100%;min-height:110px;font:13px ui-monospace,Menlo,monospace;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
+.sect{border:2px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.sect h2{font-size:18px}
+.row{display:flex;gap:10px}
+.row .btn{flex:1}
+.stop.pr{background:var(--accent-soft);color:var(--accent)}
+.stop.pr.lock{background:var(--soft);color:var(--muted)}
+.stop.pr.done{background:var(--good);color:#fff}
+.stop.pr.next{background:var(--accent);color:#fff}
+.lvtag{color:var(--muted);font-weight:600}
+.skills{display:grid;gap:6px}
+.skrow{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:center;font-size:14px;text-align:left}
+.lv{display:flex;gap:3px}
+.lv i{width:16px;height:8px;border-radius:3px;background:var(--line)}
+.lv i.on{background:var(--good)}
+.lv i.half{background:linear-gradient(90deg,var(--good) 50%,var(--line) 50%)}
+.lvname{font-size:13px;color:var(--muted);text-align:right}
+.doms{display:grid;gap:14px}
+.domtop{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600}
+.domtop .muted{font-weight:400;white-space:nowrap}
+.dbar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 3px}
+.dbar i{display:block;height:100%;background:var(--good);border-radius:99px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+{
+/* CCAR-F Learning Path — course content. Unit 1 (pilot, adaptive). Sources: verified Phase 1 research. */
+const SRC = {
+  msgs: ["Using the Messages API", "https://platform.claude.com/docs/en/build-with-claude/working-with-messages"],
+  create: ["Create a Message (API reference)", "https://platform.claude.com/docs/en/api/messages/create"],
+  stop: ["Stop reasons in the Messages API", "https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons"],
+  how: ["How tool use works", "https://platform.claude.com/docs/en/agents-and-tools/tool-use/how-tool-use-works"],
+  impl: ["Implement tool use", "https://platform.claude.com/docs/en/agents-and-tools/tool-use/implement-tool-use"],
+  so: ["Structured outputs", "https://platform.claude.com/docs/en/build-with-claude/structured-outputs"],
+  cache: ["Prompt caching", "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"],
+  batch: ["Batch processing", "https://platform.claude.com/docs/en/build-with-claude/batch-processing"],
+  guide: ["CCAR-F Exam Guide v1.0 (July 2026)", ""]
+};
+
+const DOMAINS = {
+  1: ["Agentic Architecture & Orchestration", 27], 2: ["Tool Design & MCP Integration", 18], 3: ["Claude Code Configuration & Workflows", 20],
+  4: ["Prompt Engineering & Structured Output", 20], 5: ["Context Management & Reliability", 15]
+};
+
+const UNITS = [
+  { n: 1, title: "How Claude is called", blurb: "Requests, history, system prompts and stop_reason", lessons: 6, ready: true },
+  { n: 2, title: "Tools and the agentic loop", blurb: "tool_use, tool_result and tool_choice", lessons: 8 },
+  { n: 3, title: "Prompting fundamentals", blurb: "Explicit criteria, few-shot and chaining", lessons: 7 },
+  { n: 4, title: "Structured output and extraction", blurb: "Schemas, retries and batches", lessons: 9 },
+  { n: 5, title: "Designing tools and MCP", blurb: "Descriptions, errors and scope", lessons: 10 },
+  { n: 6, title: "Claude Code setup and memory", blurb: "CLAUDE.md, rules and MCP config", lessons: 9 },
+  { n: 7, title: "Claude Code workflows", blurb: "Skills, plan mode and subagents", lessons: 9 },
+  { n: 8, title: "Agent SDK and enforcement", blurb: "Hooks, permissions and sessions", lessons: 10 },
+  { n: 9, title: "Multi-agent orchestration", blurb: "Coordinators, Task and parallel work", lessons: 11 },
+  { n: 10, title: "Context and reliability at scale", blurb: "Provenance and error flow", lessons: 9 },
+  { n: 11, title: "Automation, CI/CD and review", blurb: "-p, JSON output and independent review", lessons: 8 },
+  { n: 12, title: "Humans in the loop", blurb: "Escalation and calibration", lessons: 8 }
+];
+
+/* Skills: the subtopics every lesson must cover. d = exam domain. */
+const SKILLS = {
+  "1.1a": { name: "Required request fields", d: 1 }, "1.1b": { name: "Message roles", d: 1 }, "1.1c": { name: "Content blocks", d: 1 }, "1.1d": { name: "Response fields", d: 1 },
+  "1.2a": { name: "The API is stateless", d: 5 }, "1.2b": { name: "Building the next request", d: 5 }, "1.2c": { name: "Cost of long conversations", d: 5 },
+  "1.3a": { name: "Where the system prompt goes", d: 4 }, "1.3b": { name: "Guidance vs guarantee", d: 4 }, "1.3c": { name: "Explicit wording and tool steering", d: 4 },
+  "1.4a": { name: "Branch on stop_reason, not text", d: 1 }, "1.4b": { name: "tool_use vs end_turn", d: 1 }, "1.4c": { name: "The other stop reasons", d: 1 }, "1.4d": { name: "Loop anti-patterns", d: 1 },
+  "1.5a": { name: "max_tokens is an output cap", d: 4 }, "1.5b": { name: "Detecting truncation", d: 4 }, "1.5c": { name: "Handling a cut-off", d: 4 },
+  "1.6a": { name: "What caching does", d: 4 }, "1.6b": { name: "What caching doesn't do", d: 4 }, "1.6c": { name: "Choosing a cost tool", d: 4 }
+};
+
+const LESSONS = {
+"1.1": {
+  title: "What a request looks like",
+  goal: "Name the parts of a Messages request and read a response's content blocks.",
+  skills: ["1.1a", "1.1b", "1.1c", "1.1d"],
+  cards: [
+    { h: "One request, one reply", b: "Every call to Claude is one request to the Messages API. Three fields are always required: the `model`, a cap on how much Claude may write (`max_tokens`) and a list of `messages`. Claude answers with one new assistant message.",
+      code: '{\n  "model": "claude-opus-5-5",\n  "max_tokens": 1024,\n  "messages": [\n    {"role": "user", "content": "Hello, Claude"}\n  ]\n}' },
+    { h: "Two roles take turns", b: "Each message has a `role`: `user` or `assistant`. They alternate like a chat transcript. Your app writes the user turns; Claude writes the assistant turns. Instructions for the whole chat go elsewhere, in the system prompt (lesson 1.3)." },
+    { h: "Content is a list of blocks", b: "A reply's `content` is an **array of typed blocks**, not one string. One reply can hold a `text` block and a `tool_use` block together. The response also carries `stop_reason` (why Claude stopped) and `usage` (tokens in and out).",
+      code: '{\n  "role": "assistant",\n  "content": [\n    {"type": "text", "text": "Hello!"}\n  ],\n  "stop_reason": "end_turn",\n  "usage": {"input_tokens": 12, "output_tokens": 6}\n}' }
+  ],
+  takeaway: "A request is model + max_tokens + messages; a reply is a list of typed blocks plus stop_reason and usage.",
+  src: ["msgs", "create"]
+},
+"1.2": {
+  title: "Claude remembers nothing",
+  goal: "Explain why the full history is re-sent every turn, and what that costs.",
+  skills: ["1.2a", "1.2b", "1.2c"],
+  cards: [
+    { h: "The API is stateless", b: "The Messages API keeps **no memory** between requests. Each request must carry the whole conversation so far: every user turn, every assistant turn and every tool result. Your app owns that history list and appends to it." },
+    { h: "What turn 3 looks like", b: "On the customer's third message, your app sends all five turns so far, not just the newest one. (Simplified: each line is one message with its role.)",
+      code: 'user:      My order is late\nassistant: What\'s the order number?\nuser:      #12345\nassistant: Thanks, checking now.\nuser:      Any update?' },
+    { h: "Long chats cost more", b: "Every turn re-sends everything, so requests grow. The fix is **never** \"send only the latest message\". Instead, send less bulk: trim tool outputs and keep key facts in a short block (unit 10). Prompt caching can make a repeated prefix cheaper (lesson 1.6)." }
+  ],
+  takeaway: "The API is stateless: your app re-sends the full history every time, and cuts cost by trimming bulk, not by sending only the latest message.",
+  note: "Today's docs describe a beta \"message threads\" feature that keeps history on the server. The exam assumes the classic stateless API.",
+  src: ["msgs"]
+},
+"1.3": {
+  title: "System prompts",
+  goal: "Put standing instructions in system, and know they guide but don't guarantee.",
+  skills: ["1.3a", "1.3b", "1.3c"],
+  cards: [
+    { h: "Standing instructions", b: "The system prompt holds instructions for the whole conversation: role, rules, tone and output format. In the API it's a **top-level `system` field**, not a message in the list.",
+      code: 'client.messages.create(\n    model="claude-opus-5-5",\n    max_tokens=1024,\n    system="You are a support agent for Acme. Be concise.",\n    messages=[{"role": "user", "content": "Where is my order?"}],\n)' },
+    { h: "Guidance, not a guarantee", b: "Claude follows its system prompt very well, but not 100% of the time: prompts are **probabilistic**. If a rule must never break, such as no refund without a verified customer ID, enforce it in code. Unit 8 covers hooks for this." },
+    { h: "Wording steers tools", b: "Words in the system prompt can pull Claude toward a tool. \"Always analyze the content first\" can bias it toward a tool named `analyze_content` even when another fits better. Keep instructions precise." }
+  ],
+  takeaway: "Put standing instructions in the top-level system field; use code, not stronger wording, for rules that must never break.",
+  note: "In today's docs, newer models also accept a mid-conversation system message after a user turn. The exam guide doesn't cover it; use the top-level field for initial instructions.",
+  src: ["msgs", "create", "guide"]
+},
+"1.4": {
+  title: "Why did it stop?",
+  goal: "Map each stop_reason to the right next action.",
+  skills: ["1.4a", "1.4b", "1.4c", "1.4d"],
+  cards: [
+    { h: "Read stop_reason, not the words", b: "Every response says why Claude stopped, in `stop_reason`. Your code should branch on this field, **never** on the wording of the reply." },
+    { h: "The two you'll use most", b: "`end_turn`: Claude finished its answer.\n`tool_use`: Claude wants you to run a tool and send back the result. The conversation isn't over yet." },
+    { h: "The others", b: "`max_tokens`: cut off at your output cap.\n`stop_sequence`: hit one of your custom stop strings.\n`pause_turn`: a server-side tool loop paused; send the content back to continue.\n`refusal`: Claude declined. It's a normal 200 response, not an HTTP error." }
+  ],
+  takeaway: "Branch on stop_reason: continue on tool_use, finish on end_turn, and handle max_tokens and refusal on purpose.",
+  note: "In today's docs there's also model_context_window_exceeded, which you treat like a cut-off. The exam focuses on tool_use vs end_turn.",
+  src: ["stop", "how", "impl"]
+},
+"1.5": {
+  title: "Cut-off answers",
+  goal: "Recognize a max_tokens stop and handle truncated output.",
+  skills: ["1.5a", "1.5b", "1.5c"],
+  cards: [
+    { h: "An output cap", b: "`max_tokens` limits how many tokens Claude may **write** in this reply. It isn't the context window, and Claude can stop earlier on its own." },
+    { h: "What truncation looks like", b: "If Claude hits the cap, `stop_reason` is `max_tokens` and the output stops mid-way. If it was writing a tool call, that `tool_use` block is incomplete and its input can't be trusted." },
+    { h: "What to do", b: "Detect `max_tokens`, then retry with a higher limit or ask Claude to continue. Never treat it like `end_turn`. Even a strict schema can't guarantee complete output once it's cut off." }
+  ],
+  takeaway: "max_tokens caps output; a max_tokens stop means cut off, so detect it and retry with more room.",
+  src: ["stop", "so"]
+},
+"1.6": {
+  title: "Caching in one minute",
+  goal: "Know prompt caching exists, and what it doesn't change.",
+  skills: ["1.6a", "1.6b", "1.6c"],
+  cards: [
+    { h: "Repeated starts", b: "Many apps send the same long beginning every time: tool definitions, a big system prompt, a policy manual. **Prompt caching** lets the API reuse its earlier processing of that prefix, so repeat requests are cheaper and faster." },
+    { h: "What it doesn't do", b: "Caching doesn't make the API remember anything: you still send the full history every time. It doesn't change Claude's answers either. For the exam you only need to know it exists; the details are out of scope." },
+    { h: "Two ways to cut cost", b: "**Prompt caching**: repeated prefixes get cheaper and faster, in real time.\n**Message Batches API** (unit 4): 50% cheaper, but results can take up to 24 hours, so only for work nobody waits on." }
+  ],
+  takeaway: "Prompt caching makes repeated prefixes cheaper and faster; it doesn't add memory or change answers.",
+  src: ["cache", "batch"]
+}
+};
+
+/* ---------- question bank ----------
+   Each question: s = skill, l = level (1 Recognize · 2 Apply · 3 Judge · 4 Exam-hard).
+   Types: mc {opts, a (index | [two indices] with multi)}, tf {claim, a: true | false (= trap)}, match {pairs},
+   order {steps in correct order}, blank {text with ___, answers, bank}, bug {lines, a: 0-based faulty line}, design {A, B, a}. */
+const QB = [];
+const _n = {};
+const Q = (s, l, o) => { _n[s] = (_n[s] || 0) + 1; QB.push(Object.assign({ id: `${s}-${_n[s]}`, s, l }, o)); };
+const SUP = "Customer support agent", RES = "Multi-agent research system", DEV = "Developer productivity", EXT = "Structured data extraction", CI = "Claude Code for CI/CD", CODE = "Code generation with Claude Code";
+
+/* 1.1a Required request fields */
+Q("1.1a", 1, { t: "tf", claim: "Every Messages API request needs `model`, `max_tokens` and `messages`.", a: true,
+  why: "True. These three are required in every request. `system`, `tools` and others are optional." });
+Q("1.1a", 1, { t: "match", q: "Match each field to its job.", pairs: [["model", "Which Claude model answers"], ["max_tokens", "Cap on tokens Claude may write"], ["messages", "The conversation so far"], ["system", "Optional standing instructions"], ["tools", "Optional tools Claude may call"]],
+  why: "`model`, `max_tokens` and `messages` are required; `system` and `tools` are optional extras." });
+Q("1.1a", 2, { t: "mc", q: "This request is rejected: `{\"model\": \"claude-opus-5-5\", \"messages\": [...]}`. Which required field is missing?", opts: ["max_tokens", "system", "stop_reason", "usage"], a: 0,
+  why: "`max_tokens` is required. `system` is optional, and `stop_reason` and `usage` are response fields, not request fields." });
+Q("1.1a", 2, { t: "blank", q: "Complete the sentence.", text: "Every request names a ___, sets a ___ cap and sends a list of messages.", answers: ["model", "max_tokens"], bank: ["model", "max_tokens", "stop_reason", "usage"],
+  why: "`model`, `max_tokens` and `messages` are the required request fields. `stop_reason` and `usage` come back in the response." });
+Q("1.1a", 3, { t: "bug", q: "This request fails. Tap the faulty line.", lines: ["response = client.messages.create(", '    model="claude-opus-5-5",', "    max_tokens=1024,", '    message=[{"role": "user", "content": "Hi"}],', ")"], a: 3,
+  why: "The argument is `messages` (plural). With `message`, the client rejects the call because the required `messages` list is missing." });
+Q("1.1a", 2, { t: "mc", scenario: SUP, q: "After a refactor, every raw HTTP request (no SDK) to Claude fails with a 400 error. Logs show `model` and `messages` are set correctly. Which field most likely went missing?", opts: ["system", "tools", "max_tokens", "stop_reason"], a: 2,
+  why: "`max_tokens` is the third required field. `system` and `tools` are optional; `stop_reason` only exists in responses." });
+
+/* 1.1b Message roles */
+Q("1.1b", 1, { t: "tf", claim: "Messages in the list use the roles `user` and `assistant`.", a: true,
+  why: "True. Conversation turns alternate between `user` and `assistant`." });
+Q("1.1b", 1, { t: "tf", claim: "You start the messages list with a `{\"role\": \"system\"}` message to give Claude its instructions.", a: false,
+  why: "Trap. Initial instructions go in the top-level `system` parameter, not as the first message." });
+Q("1.1b", 2, { t: "blank", q: "Complete the sentence.", text: "Each conversation turn has a ___: ___ or assistant.", answers: ["role", "user"], bank: ["role", "user", "system", "model"],
+  why: "Conversation turns are `user` or `assistant`. Initial instructions go in the top-level `system` field, not the messages list." });
+Q("1.1b", 2, { t: "mc", q: "Where do the assistant messages in your history come from?", opts: ["Claude's earlier replies, which your app re-sends", "The API server adds them automatically", "The system prompt generates them", "They are the tool results"], a: 0,
+  why: "Your app keeps Claude's earlier replies and sends them back as assistant messages in the next request." });
+Q("1.1b", 3, { t: "design", q: "How should you arrange a 4-turn chat in `messages`?", A: { h: "In conversation order", b: "user, assistant, user, assistant, as they happened." }, B: { h: "Grouped by role", b: "All user messages first, then all assistant replies." }, a: "A",
+  why: "Claude reads the list as a transcript. Turns must alternate in the order they happened, or the conversation stops making sense." });
+Q("1.1b", 4, { t: "mc", scenario: SUP, q: "You need to give the agent a tone guide and pass the customer's question. Which arrangement is best?", opts: ["Tone guide in `system`, question as a user message", "Both as user messages", "Tone guide as an assistant message", "Question in `system`, tone guide as a user message"], a: 0,
+  why: "Standing guidance goes in the system prompt; the customer's words are a user turn." });
+
+/* 1.1c Content blocks */
+Q("1.1c", 1, { t: "tf", claim: "A response's `content` is always a single string.", a: false,
+  why: "Trap. `content` is an array of typed blocks, such as `text` and `tool_use`." });
+Q("1.1c", 1, { t: "tf", claim: "One reply can contain both a text block and a tool_use block.", a: true,
+  why: "True. `content` is a list, so Claude can say \"Let me check\" and request a tool in the same reply." });
+Q("1.1c", 2, { t: "mc", q: "A response's `content` field is…", opts: ["A single string with Claude's answer", "An array of typed blocks", "Always exactly one text block", "The same thing as `stop_reason`"], a: 1,
+  why: "`content` is an array. It can mix `text`, `tool_use` and `thinking` blocks, so code should handle each block by its `type`." });
+Q("1.1c", 2, { t: "mc", q: "How should your code read Claude's reply?", opts: ["Handle each block in `content` by its `type`", "Read `response.content.text` directly", "Read `content[0].text`; the answer is always first", "Parse the whole reply as one JSON string"], a: 0,
+  why: "Replies can hold several block types in any order. Handling each block by `type` is the only approach that always works." });
+Q("1.1c", 3, { t: "bug", q: "Tap the line that will fail.", lines: ['response = client.messages.create(', '    model="claude-opus-5-5",', '    max_tokens=1024,', '    messages=[{"role": "user", "content": "Hi"}],', ')', 'print(response.content.text)'], a: 5,
+  why: "`content` is a list of blocks, so `.text` on the list fails. Loop over `response.content` and read `.text` from blocks whose type is `text`." });
+Q("1.1c", 3, { t: "design", q: "You want to read Claude's reply reliably. Which approach?", A: { h: "Take the first block", b: "Always read `content[0].text`." }, B: { h: "Handle every block", b: "Loop over `content` and handle each block by its `type`." }, a: "B",
+  why: "A reply can start with a text block and then contain a `tool_use` block, The first block may be `tool_use` or `thinking`, which has no `.text`, and a text-first reply can still hold a tool call you'd miss. Only handling every block by type covers every case." });
+Q("1.1c", 4, { t: "mc", scenario: SUP, q: "Claude replies \"Let me look up your order\" and also asks to call `lookup_order`. How does that arrive?", opts: ["As two separate API responses", "As one response with a text block and a tool_use block", "As a text block with JSON written inside it", "As a system message"], a: 1,
+  why: "Text and tool calls arrive together, as separate blocks in one response's `content` array." });
+
+/* 1.1d Response fields */
+Q("1.1d", 1, { t: "match", q: "Match each response field to what it holds.", pairs: [["stop_reason", "Why Claude stopped"], ["usage", "Tokens in and out"], ["role", "Always \"assistant\" in a reply"], ["content", "The reply's blocks"]],
+  why: "Every response carries these fields. Your code reads `content` for the answer and `stop_reason` for the next step." });
+Q("1.1d", 1, { t: "tf", claim: "The `usage` field reports how many input and output tokens a request used.", a: true,
+  why: "True. `usage` has `input_tokens` and `output_tokens`." });
+Q("1.1d", 2, { t: "mc", q: "Which response field should your code check to decide the next step?", opts: ["usage", "id", "stop_reason", "model"], a: 2,
+  why: "`stop_reason` tells you whether to run a tool, use the answer or handle a cut-off." });
+Q("1.1d", 2, { t: "blank", q: "Complete the sentence.", text: "The ___ field says why Claude stopped, and ___ reports the tokens used.", answers: ["stop_reason", "usage"], bank: ["stop_reason", "usage", "content", "role"],
+  why: "`stop_reason` drives control flow; `usage` drives cost tracking." });
+Q("1.1d", 3, { t: "design", q: "You're adding logs to debug an agent. What should each log line include?", A: { h: "Reply text only", b: "Log the text Claude wrote." }, B: { h: "Text plus metadata", b: "Log the text with `stop_reason` and `usage`." }, a: "B",
+  why: "`stop_reason` explains why each turn ended, and `usage` shows cost. Text alone hides both." });
+Q("1.1d", 4, { t: "mc", scenario: DEV, q: "You're building a dashboard of token spend per request. Where does that number come from?", opts: ["The `usage` field of each response", "The `max_tokens` value you set", "The `stop_reason` field", "The length of the reply text"], a: 0,
+  why: "`usage` reports actual input and output tokens. `max_tokens` is only a cap, not what was used." });
+
+/* 1.2a Stateless */
+Q("1.2a", 1, { t: "tf", claim: "The API remembers the tool results from my previous request.", a: false,
+  why: "Trap. Nothing carries over between requests. Tool results must be appended to `messages` and re-sent." });
+Q("1.2a", 1, { t: "tf", claim: "The Messages API is stateless: it keeps no memory between requests.", a: true,
+  why: "True. Each request must include everything Claude needs to see." });
+Q("1.2a", 2, { t: "blank", q: "Complete the sentence.", text: "The Messages API is ___, so every request must include the ___ conversation history.", answers: ["stateless", "full"], bank: ["stateless", "full", "stateful", "latest"],
+  why: "Stateless means no memory between calls, which is why the full history goes in every request." });
+Q("1.2a", 2, { t: "mc", q: "What does \"stateless\" mean for the Messages API?", opts: ["Each request must include everything Claude needs", "The API stores each chat per API key", "Claude remembers the last five turns", "History is kept for 24 hours"], a: 0,
+  why: "The standard API keeps nothing between requests. Your app sends the context every time." });
+Q("1.2a", 3, { t: "design", q: "With the standard Messages API, how should your app keep track of a conversation?", A: { h: "Keep it yourself", b: "Store the messages on your side and send them every turn." }, B: { h: "Ask the API", b: "Send a conversation ID so the API fetches the history." }, a: "A",
+  why: "The standard Messages API has no stored conversations to fetch. Your app owns the history." });
+Q("1.2a", 4, { t: "mc", scenario: SUP, q: "A customer gave their account ID in turn 1. In turn 6 the agent asks for it again. Most likely cause?", opts: ["The model forgets after five turns", "The app didn't re-send the full history", "max_tokens is too low", "The system prompt is too long"], a: 1,
+  why: "The API only knows what's in the request. If earlier turns weren't sent, the ID is simply not there." });
+Q("1.2a", 4, { t: "mc", scenario: EXT, q: "Your pipeline sends a contract in request 1, then asks follow-up questions in request 2 without the contract. The answers are vague. Why?", opts: ["Documents expire after one minute", "max_tokens is too low in request 2", "The API kept nothing from request 1", "The contract was too long"], a: 2,
+  why: "Request 2 doesn't contain the contract, and the API remembers nothing, so Claude can't see it." });
+
+/* 1.2b Building the next request */
+Q("1.2b", 1, { t: "tf", claim: "The history you send can include assistant messages that Claude didn't actually write.", a: true,
+  why: "True. Your app controls the list. The docs note that earlier assistant turns don't have to come from Claude." });
+Q("1.2b", 2, { t: "order", q: "Put the steps for building the next request in order.", steps: ["Keep the existing messages list", "Append Claude's last reply as an assistant message", "Append the customer's new message as a user message", "Send the whole list to the API"],
+  why: "History grows by appending: the previous assistant reply, then the new user turn, then the full list goes out." });
+Q("1.2b", 2, { t: "mc", q: "Claude has just replied. What must you append before adding the customer's next message?", opts: ["A new system message", "Claude's reply, as an assistant message", "Nothing; the API keeps it", "The `usage` field"], a: 1,
+  why: "Claude's reply becomes part of the history. Without it, the next request is missing a turn." });
+Q("1.2b", 3, { t: "bug", q: "Claude keeps forgetting the customer's order number. Tap the faulty line.", lines: ["messages = []", "while True:", "    text = get_customer_message()", '    messages = [{"role": "user", "content": text}]', "    reply = client.messages.create(model=M, max_tokens=1024, messages=messages)", '    messages.append({"role": "assistant", "content": reply.content})'], a: 3,
+  why: "Line 4 replaces the whole history with only the newest message every turn. It should **append** the user message instead." });
+Q("1.2b", 4, { t: "mc", scenario: SUP, q: "Logs show requests with two user messages in a row, and Claude's earlier answers are missing from the history. What's wrong?", opts: ["The app never appends Claude's replies", "max_tokens is too low", "The system prompt overrides the history", "Prompt caching dropped the replies"], a: 0,
+  why: "If replies aren't appended as assistant messages, user turns pile up and Claude loses what it said before." });
+
+/* 1.2c Cost of long conversations */
+Q("1.2c", 1, { t: "tf", claim: "In a long chat, each turn re-sends all earlier turns, so requests keep growing.", a: true,
+  why: "True. That's the cost of a stateless API, and why trimming bulk matters." });
+Q("1.2c", 1, { t: "tf", claim: "The best way to cut costs in long chats is to send only the latest message.", a: false,
+  why: "Trap. That makes Claude forget the conversation. Trim bulky content instead." });
+Q("1.2c", 2, { t: "mc", q: "Which change cuts input tokens without losing information the agent needs?", opts: ["Send only the customer's latest message each turn", "Remove the system prompt from later requests", "Trim tool outputs to the relevant fields", "Set max_tokens to 50 on every request"], a: 2,
+  why: "Tool outputs are often the bulkiest part of the history. Keeping only what matters cuts tokens and keeps the facts." });
+Q("1.2c", 2, { t: "blank", q: "Complete the sentence.", text: "To cut cost, keep the full ___ but trim bulky ___ outputs.", answers: ["history", "tool"], bank: ["history", "tool", "system", "latest"],
+  why: "The conversation stays complete; the oversized tool results get trimmed." });
+Q("1.2c", 3, { t: "design", q: "Long support chats are getting expensive. Which fix keeps the agent reliable?", A: { h: "Send only the newest message", b: "Drop older turns to keep requests small." }, B: { h: "Send less bulk", b: "Keep the full history but trim bulky tool outputs and keep key facts in a short block." }, a: "B",
+  why: "Dropping turns makes the agent forget. Trimming bulk keeps the facts that matter while cutting tokens." });
+Q("1.2c", 4, { t: "mc", scenario: SUP, q: "Each order lookup returns 40 fields, and chats get expensive fast. Only 5 fields matter for returns. Best fix?", opts: ["Summarize the last five turns into one message", "Trim each lookup to the fields returns need", "Move the chat to the Message Batches API", "Raise max_tokens so lookups fit"], a: 1,
+  why: "Trimming tool output to relevant fields cuts tokens without losing anything the agent needs." });
+
+/* 1.3a Where the system prompt goes */
+Q("1.3a", 1, { t: "tf", claim: "The system prompt is sent as the first item in the messages list.", a: false,
+  why: "Trap. It's a separate top-level `system` parameter." });
+Q("1.3a", 1, { t: "mc", q: "Where does the system prompt go in an API request?", opts: ["The first message in the list", "A top-level `system` field", "The last message in the list", "Inside `max_tokens`"], a: 1,
+  why: "Initial instructions live in the top-level `system` field, next to `model` and `messages`." });
+Q("1.3a", 2, { t: "blank", q: "Complete the sentence.", text: "Standing instructions go in the top-level ___ parameter; the conversation goes in ___.", answers: ["system", "messages"], bank: ["system", "messages", "tools", "content"],
+  why: "`system` holds instructions for the whole chat; `messages` holds the turns." });
+Q("1.3a", 3, { t: "bug", q: "Tap the line that puts the instructions in the wrong place.", lines: ["client.messages.create(", '    model="claude-opus-5-5",', "    max_tokens=1024,", "    messages=[", '        {"role": "system", "content": "You are a support agent."},', '        {"role": "user", "content": "Where is my order?"},', "    ],", ")"], a: 4,
+  why: "Initial instructions belong in the top-level `system` parameter, not as a `system` message at the start of `messages`." });
+Q("1.3a", 2, { t: "mc", scenario: SUP, q: "What is the best place for a support agent's escalation policy?", opts: ["In the system prompt", "Pasted into each user message", "In the first assistant message", "In the max_tokens setting"], a: 0,
+  why: "The system prompt is sent with every request and applies to the whole conversation." });
+Q("1.3a", 4, { t: "mc", scenario: SUP, q: "lookup_order results include notes typed by customers. Where should those results go?", opts: ["In tool_result blocks in the messages", "Appended to the system prompt", "In a system message at the top of messages", "Inside the tool's description"], a: 0,
+  why: "Tool output belongs in tool_result blocks. The system prompt is for your own trusted instructions, not text that customers wrote." });
+Q("1.3a", 4, { t: "mc", scenario: SUP, q: "Where should the agent's role and escalation policy go?", opts: ["A system message at the start of messages", "Prepended to every user message", "Inside each tool's description", "The top-level system parameter"], a: 3,
+  why: "Standing instructions belong in the top-level `system` field. A system message can't be the first entry in `messages`." });
+
+/* 1.3b Guidance vs guarantee */
+Q("1.3b", 1, { t: "tf", claim: "Writing \"NEVER refund over $500\" in the system prompt guarantees there will be no large refunds.", a: false,
+  why: "Trap. Prompt instructions have a non-zero failure rate. A rule that must always hold needs a programmatic check." });
+Q("1.3b", 1, { t: "tf", claim: "Claude follows system prompt instructions most of the time, but not with a 100% guarantee.", a: true,
+  why: "True. Prompts are probabilistic, which is why critical rules also need code." });
+Q("1.3b", 2, { t: "match", q: "Where does each thing belong?", pairs: [["Tone and format rules", "System prompt"], ["A rule that must never break", "Code check before the action"], ["The customer's question", "User message"], ["Claude's earlier answer", "Assistant message"]],
+  why: "Guidance goes in the system prompt, hard rules go in code, and the conversation itself is user and assistant messages." });
+Q("1.3b", 3, { t: "design", q: "Identity must be verified before any refund. How do you make sure?", A: { h: "Code check", b: "Block the refund call in code until verification has succeeded." }, B: { h: "Stronger prompt", b: "Repeat the rule three times in the system prompt." }, a: "A",
+  why: "Repetition makes the rule more likely to be followed, not certain. A code check makes it certain." });
+Q("1.3b", 4, { t: "mc", scenario: SUP, q: "Identity verification must happen before every refund, with no exceptions. Which implementation actually guarantees it?", opts: ["A code check that blocks the refund call until verification passes", "A bold system prompt section listing verification as step one", "Few-shot examples where the agent always verifies first", "A nightly audit that flags unverified refunds for review"], a: 0,
+  why: "Only a check that runs before the refund can guarantee it. Prompts and examples are probabilistic, and an audit finds problems after the money has moved." });
+Q("1.3b", 4, { t: "mc", scenario: SUP, q: "Policy: no refund over $500 without a manager. The system prompt states this, yet about 2% of large refunds still go through. Most reliable fix?", opts: ["Write the rule in capital letters", "A code check that blocks them and escalates", "Few-shot examples of refusing large refunds", "Repeat the rule at the end of the prompt"], a: 1,
+  why: "Prompts are probabilistic. Business rules that must always hold need deterministic enforcement in code." });
+
+/* 1.3c Explicit wording and tool steering */
+Q("1.3c", 1, { t: "tf", claim: "Words in the system prompt can bias Claude toward a similarly named tool.", a: true,
+  why: "True. \"Always analyze the content\" can pull Claude toward `analyze_content`." });
+Q("1.3c", 1, { t: "tf", claim: "Adding \"be helpful\" to the system prompt is a precise way to improve tool use.", a: false,
+  why: "Trap. Vague instructions leave Claude guessing. Say exactly what to do and when." });
+Q("1.3c", 2, { t: "mc", q: "Which instruction is the most explicit?", opts: ["\"Help customers with orders and use the lookup tool whenever it seems useful.\"", "\"Answer order questions carefully, checking the right tools as you see fit.\"", "\"Before answering an order question, call lookup_order; never guess its status.\"", "\"Be friendly and accurate, and try to resolve every order question quickly.\""], a: 2,
+  why: "It says what to do, when to do it, and what not to do." });
+Q("1.3c", 3, { t: "design", q: "Which system prompt instruction will work better?", A: { h: "General", b: "\"Be helpful and use tools when needed.\"" }, B: { h: "Explicit", b: "\"Before answering any order question, call lookup_order. Never guess an order's status.\"" }, a: "B",
+  why: "Explicit instructions say exactly what to do and when. Vague ones leave Claude guessing." });
+Q("1.3c", 4, { t: "mc", scenario: RES, q: "The system prompt says \"Always analyze the content thoroughly\", and Claude keeps calling `analyze_content` even when `search_web` fits better. Likely cause?", opts: ["Claude always prefers the first tool in the tools list", "The system prompt is too long, so Claude skips tool rules", "`search_web` only works when tool_choice is set to any", "The prompt's wording steers it toward the similarly named tool"], a: 3,
+  why: "Keyword-heavy instructions can create unintended tool associations. Reword the instruction." });
+
+/* 1.4a Branch on stop_reason, not text */
+Q("1.4a", 1, { t: "tf", claim: "If Claude's reply contains text, Claude is done.", a: false,
+  why: "Trap. A `tool_use` reply often starts with text like \"I'll check that\" before the tool_use block. Only `stop_reason` tells you." });
+Q("1.4a", 1, { t: "mc", q: "Your code should decide what to do next based on…", opts: ["The wording of the reply", "The reply's length", "`stop_reason`", "Whether the reply ends with a period"], a: 2,
+  why: "`stop_reason` is the structured signal. Wording and length are unreliable." });
+Q("1.4a", 3, { t: "bug", q: "This agent loop sometimes stops before running a tool. Tap the faulty line.", lines: ["while True:", "    reply = client.messages.create(**params)", '    messages.append({"role": "assistant", "content": reply.content})', '    if reply.content[0].type == "text":', "        break", "    results = run_tools(reply.content)", '    messages.append({"role": "user", "content": results})'], a: 3,
+  why: "Line 4 stops whenever the first block is text, which happens on many tool_use replies. Check `reply.stop_reason` instead." });
+Q("1.4a", 3, { t: "design", q: "How should your loop decide it's finished?", A: { h: "Read the words", b: "Stop when the reply contains \"Final answer\"." }, B: { h: "Read the field", b: "Stop when `stop_reason` is `end_turn`." }, a: "B",
+  why: "Parsing natural language is brittle and is a named exam anti-pattern. The structured field is reliable." });
+Q("1.4a", 4, { t: "mc", scenario: SUP, q: "Your agent loop ends whenever Claude's reply contains any text, and logs show refunds left half-finished. Root cause?", opts: ["max_tokens is set too low", "Tool-requesting replies can also contain text", "The system prompt is too long", "Claude is refusing the refunds"], a: 1,
+  why: "A tool_use reply can open with text. Ending on text skips the tool call; the loop must continue while stop_reason is tool_use." });
+
+/* 1.4b tool_use vs end_turn */
+Q("1.4b", 1, { t: "tf", claim: "stop_reason `tool_use` means Claude is waiting for you to run a tool and send back the result.", a: true,
+  why: "True. The conversation isn't over: run the tool and return a tool_result." });
+Q("1.4b", 2, { t: "blank", q: "Complete the loop rule.", text: "Keep looping while stop_reason is ___; the task is finished when it is ___.", answers: ["tool_use", "end_turn"], bank: ["tool_use", "end_turn", "stop_details", "text"],
+  why: "`tool_use` means there's work to do; `end_turn` means Claude is finished." });
+Q("1.4b", 2, { t: "order", q: "Claude needs one tool call to answer. Put what happens in order.", steps: ["Send the messages to Claude", "stop_reason comes back as tool_use", "Run the requested tool", "Append the tool_result and send again", "stop_reason comes back as end_turn: use the answer"],
+  why: "The loop repeats send → check → run tool → append until `end_turn`." });
+Q("1.4b", 2, { t: "mc", q: "stop_reason is `end_turn`. What should your loop do?", opts: ["Run a tool", "Use the answer and exit the loop", "Raise max_tokens and retry", "Send the same request again"], a: 1,
+  why: "`end_turn` means Claude finished. There's nothing left to run." });
+Q("1.4b", 3, { t: "design", q: "Which loop design is right for an agent?", A: { h: "Model-driven", b: "While stop_reason is tool_use: run the tools, append results and call Claude again." }, B: { h: "Fixed rounds", b: "Always run exactly three rounds of tools, then stop." }, a: "A",
+  why: "The model decides when it's done. A fixed number of rounds cuts some tasks short and wastes calls on others." });
+Q("1.4b", 3, { t: "mc", multi: true, q: "Select TWO true statements about stop_reason `tool_use`.", opts: ["The conversation is finished", "Claude wants tool results sent back", "It is an HTTP error", "The reply may also contain text"], a: [1, 3],
+  why: "tool_use means work remains, and the same reply can include text before the tool_use block." });
+
+/* 1.4c Other stop reasons */
+Q("1.4c", 1, { t: "match", q: "Match each stop_reason to what your code should do.", pairs: [["end_turn", "Use the answer"], ["tool_use", "Run the tool, return a tool_result"], ["max_tokens", "Output was cut off: raise the limit or continue"], ["refusal", "Claude declined; handle it, it's not an HTTP error"], ["stop_sequence", "Read stop_sequence to see which string fired"]],
+  why: "Each value has its own handling. Treating them all the same loses data or ends loops early." });
+Q("1.4c", 1, { t: "tf", claim: "A `refusal` stop arrives as a successful HTTP 200 response, not an HTTP error.", a: true,
+  why: "True. Claude declining is a normal response with stop_reason `refusal`. Your code handles it like any other stop reason." });
+Q("1.4c", 2, { t: "mc", q: "A response comes back with HTTP 200 and stop_reason `refusal`. What happened?", opts: ["A server error; retry the request", "Claude declined to answer", "Claude ran out of output tokens", "A tool failed"], a: 1,
+  why: "`refusal` is a successful response in which Claude declined. Handle it in your code; it's not an HTTP error." });
+Q("1.4c", 2, { t: "mc", q: "Which stop_reason means one of your custom stop strings was hit?", opts: ["end_turn", "pause_turn", "refusal", "stop_sequence"], a: 3,
+  why: "`stop_sequence` fires on a string you set in `stop_sequences`; the matched string is in the response's `stop_sequence` field." });
+Q("1.4c", 2, { t: "mc", q: "When does `pause_turn` appear?", opts: ["A client tool needs running", "A server-side tool loop paused", "Claude refused", "The output was cut off"], a: 1,
+  why: "`pause_turn` comes from server-side tool loops. Send the content back to let Claude continue. Your own tools give `tool_use`." });
+Q("1.4c", 4, { t: "mc", scenario: SUP, q: "Your retry-with-backoff wrapper sometimes re-sends the same customer message five times, getting HTTP 200 each time. Logs show stop_reason `refusal` on every attempt. What's wrong?", opts: ["Refusals are being handled as errors to retry", "The API server is overloaded", "max_tokens is set too low", "The backoff delay is too short"], a: 0,
+  why: "A refusal is a successful response, not a transient error. Re-sending the same input won't change it; branch on stop_reason and handle the decline." });
+Q("1.4c", 4, { t: "mc", scenario: SUP, q: "The app uses no tools. Its code treats any HTTP error as a failure and any HTTP 200 as a finished answer. What slips through?", opts: ["Nothing; this covers every case", "Server overload errors, which return 200", "Refusals and cut-offs, which also return 200", "end_turn replies, which return 204"], a: 2,
+  why: "`refusal` and `max_tokens` both arrive as HTTP 200. Only `stop_reason` shows they aren't finished answers." });
+
+/* 1.4d Loop anti-patterns */
+Q("1.4d", 1, { t: "tf", claim: "An iteration cap is the right primary way to end an agent loop.", a: false,
+  why: "Trap. `stop_reason` should end the loop. A cap is only a safety net." });
+Q("1.4d", 1, { t: "tf", claim: "An iteration cap is fine as a safety net behind stop_reason.", a: true,
+  why: "True. It protects against runaway loops without being the normal way the loop ends." });
+Q("1.4d", 2, { t: "mc", q: "Which of these is an anti-pattern for ending an agentic loop?", opts: ["Checking stop_reason", "Parsing the reply for \"I'm done\"", "Continuing while stop_reason is tool_use", "Exiting on end_turn"], a: 1,
+  why: "Parsing natural language to decide termination is brittle. Use the structured field." });
+Q("1.4d", 3, { t: "design", q: "Pick the better loop exit rule.", A: { h: "Keyword", b: "Stop when the reply contains \"TASK COMPLETE\"." }, B: { h: "Field plus net", b: "Stop on `end_turn`, with 25 iterations as a safety cap." }, a: "B",
+  why: "The structured stop reason ends the loop; the cap only catches runaway cases. Keywords are brittle." });
+Q("1.4d", 3, { t: "mc", multi: true, q: "Select TWO anti-patterns for ending an agentic loop.", opts: ["Checking stop_reason", "Parsing the reply for \"I'm done\"", "Stopping after 10 iterations as the main stop rule", "Continuing while stop_reason is tool_use"], a: [1, 2],
+  why: "Text parsing and arbitrary caps are both anti-patterns. A cap is fine only as a safety net, not as the main stop rule." });
+Q("1.4d", 4, { t: "mc", scenario: DEV, q: "An agent stops mid-task after hitting a 10-iteration cap. A teammate proposes raising the cap to 50 as the stop rule. Better design?", opts: ["Raise the cap to 50", "Stop when the reply says \"done\"", "Remove all limits", "Stop on end_turn; keep the cap as a safety net"], a: 3,
+  why: "The model's stop_reason should end the loop. Iteration caps are a safety net, not the primary mechanism." });
+
+/* 1.5a max_tokens is an output cap */
+Q("1.5a", 1, { t: "tf", claim: "`max_tokens` sets the size of Claude's context window.", a: false,
+  why: "Trap. `max_tokens` only caps how many tokens Claude may **generate** in this reply. The context window is a separate, model-level limit." });
+Q("1.5a", 1, { t: "tf", claim: "Claude can stop before reaching `max_tokens`.", a: true,
+  why: "True. It's a ceiling, not a target. Most replies end with `end_turn` well under it." });
+Q("1.5a", 2, { t: "blank", q: "Complete the sentence.", text: "max_tokens limits Claude's ___, not the size of the ___ window.", answers: ["output", "context"], bank: ["output", "context", "input", "chat"],
+  why: "It's an output cap. The context window is a separate limit." });
+Q("1.5a", 2, { t: "mc", q: "What does `max_tokens` control?", opts: ["How many tokens Claude may read", "How many tokens Claude may write in this reply", "How many messages you can send", "The price per token"], a: 1,
+  why: "It caps the generated output for one reply." });
+Q("1.5a", 4, { t: "mc", scenario: DEV, q: "A teammate sets max_tokens very high \"so Claude can read the whole repository in one request\". What's wrong with that reasoning?", opts: ["max_tokens caps output, not how much Claude can read", "Nothing; a higher max_tokens raises the input limit too", "It should be set per message, not per request", "max_tokens only matters when tools are used"], a: 0,
+  why: "Input is limited by the context window. `max_tokens` only limits how much Claude writes back." });
+
+/* 1.5b Detecting truncation */
+Q("1.5b", 1, { t: "tf", claim: "stop_reason `max_tokens` means the task finished successfully.", a: false,
+  why: "Trap. It means the output was cut off at your cap." });
+Q("1.5b", 1, { t: "match", q: "Is the output complete?", pairs: [["end_turn", "Complete"], ["max_tokens", "Cut off"], ["tool_use", "Waiting for a tool result"], ["refusal", "Declined"]],
+  why: "Of these four, only `end_turn` means a finished answer." });
+Q("1.5b", 2, { t: "tf", claim: "A strict JSON schema guarantees valid output even if the reply hits max_tokens.", a: false,
+  why: "Trap. The docs say truncated output may be incomplete and invalid. The schema guarantee doesn't cover cut-offs." });
+Q("1.5b", 2, { t: "mc", q: "Claude hit max_tokens while writing a tool call. What about that tool_use block?", opts: ["It's safe to run as is", "Claude repairs it automatically", "It's incomplete; don't trust its input", "It turns into a text block"], a: 2,
+  why: "A cut-off tool call has incomplete input. Retry with a higher limit instead of running it." });
+Q("1.5b", 3, { t: "bug", q: "This code saves truncated results as if they were fine. Tap the faulty line.", lines: ["reply = client.messages.create(**params)", 'if reply.stop_reason == "tool_use":', "    handle_tools(reply)", "else:", "    save_result(reply)"], a: 3,
+  why: "Line 4's bare `else:` sends every reply that isn't `tool_use` to save_result, including `max_tokens` cut-offs and refusals. Make it `elif reply.stop_reason == \"end_turn\":` and handle the rest separately." });
+Q("1.5b", 4, { t: "mc", scenario: EXT, q: "3% of extraction outputs fail JSON parsing. All come from the longest documents, and the JSON ends abruptly. What should you check first?", opts: ["The stop_reason of the failed responses", "The schema's list of required fields", "Whether the model is inventing fields", "The network logs for dropped packets"], a: 0,
+  why: "Long inputs and an abrupt ending point to a cut-off. stop_reason `max_tokens` would confirm it, and the fix is more room." });
+
+/* 1.5c Handling a cut-off */
+Q("1.5c", 1, { t: "tf", claim: "Re-sending the identical request is the best fix for a max_tokens cut-off.", a: false,
+  why: "Trap. The same limit will cut it off again. Raise max_tokens or ask Claude to continue." });
+Q("1.5c", 2, { t: "order", q: "An extraction gets cut off once, then succeeds. Put what happens in order.", steps: ["Send the request", "stop_reason comes back as max_tokens", "Re-send with a higher max_tokens", "stop_reason comes back as end_turn", "Parse and save the result"],
+  why: "Check the stop reason before using output: retry the cut-off with more room, and save only the finished result." });
+Q("1.5c", 2, { t: "mc", scenario: EXT, q: "An extraction returns invalid JSON and stop_reason `max_tokens`. Best fix?", opts: ["Retry the exact same request", "Retry with a higher max_tokens", "Reword the prompt to be stricter", "Parse what arrived and fill the gaps"], a: 1,
+  why: "The output ran out of room. A higher limit lets it finish; the same request will just be cut off again." });
+Q("1.5c", 3, { t: "design", q: "How should a pipeline handle a `max_tokens` stop?", A: { h: "Save it", b: "Treat it like end_turn and store the output." }, B: { h: "Detect and retry", b: "Detect it and retry with a higher max_tokens." }, a: "B",
+  why: "A cut-off is incomplete data. Saving it silently corrupts your results." });
+Q("1.5c", 4, { t: "mc", scenario: EXT, q: "A response hit max_tokens partway through a tool_use block for `save_invoice`. A teammate suggests running the tool with the fields that arrived and defaults for the rest. Better approach?", opts: ["Run it with defaults for the missing fields", "Retry with a higher max_tokens before running anything", "Run it now and fill the gaps in a later pass", "Skip this invoice and move on"], a: 1,
+  why: "A cut-off tool call has incomplete input, so defaults would save wrong data. Get the complete call first." });
+
+/* 1.6a What caching does */
+Q("1.6a", 1, { t: "mc", q: "What does prompt caching reuse?", opts: ["Claude's previous answers", "The processing of a repeated prompt prefix", "Memory shared across users", "Old tool results"], a: 1,
+  why: "It reuses the work of processing an identical prefix." });
+Q("1.6a", 1, { t: "tf", claim: "Prompt caching can make repeated requests cheaper and faster.", a: true,
+  why: "True. Reusing the processed prefix cuts both cost and latency." });
+Q("1.6a", 2, { t: "blank", q: "Complete the sentence.", text: "Prompt caching reuses the processing of a repeated prompt ___, so requests get ___.", answers: ["prefix", "cheaper"], bank: ["prefix", "cheaper", "suffix", "smarter"],
+  why: "Only an identical beginning of the prompt can be reused, and the benefit is cost and speed, not intelligence." });
+Q("1.6a", 3, { t: "design", q: "Every support chat includes a long policy document. Which setup lets caching help?", A: { h: "Identical start", b: "Send the document in exactly the same form at the start of every request." }, B: { h: "Varied wording", b: "Rephrase the document slightly in each request." }, a: "A",
+  why: "Caching reuses an identical prefix. Any change to it means the work is done again." });
+Q("1.6a", 4, { t: "mc", scenario: SUP, q: "Every live support chat request includes the same long returns-policy document. Which feature reduces the cost of processing it again and again?", opts: ["The Message Batches API", "Prompt caching", "Lowering max_tokens", "Dropping older conversation turns"], a: 1,
+  why: "Caching reuses processing of a repeated prefix. Batches suit work nobody waits on, which a live chat isn't." });
+
+/* 1.6b What caching doesn't do */
+Q("1.6b", 1, { t: "tf", claim: "With prompt caching, I no longer need to re-send the conversation history.", a: false,
+  why: "Trap. The API is still stateless. Caching only reuses processing of a prefix you send again." });
+Q("1.6b", 1, { t: "tf", claim: "Prompt caching leaves Claude's answers unchanged.", a: true,
+  why: "True. It changes cost and speed, not the output." });
+Q("1.6b", 2, { t: "mc", q: "After turning on prompt caching, what do you still have to do?", opts: ["Nothing; history is stored for you", "Send only the new messages", "Store history on Anthropic's servers", "Send the full history every request"], a: 3,
+  why: "Caching doesn't change statelessness. Each request still carries everything." });
+Q("1.6b", 4, { t: "mc", scenario: SUP, q: "A teammate says: \"With caching on, Claude now remembers each customer between chats.\" Is that right?", opts: ["Yes, for five minutes", "Yes, if the API key is the same", "No; caching only reuses processing", "Yes, but only the system prompt"], a: 2,
+  why: "Caching reuses the processing of a prefix you send. It doesn't store conversations or customers." });
+
+/* 1.6c Choosing a cost tool */
+Q("1.6c", 1, { t: "match", q: "Pick the right tool for each cost problem.", pairs: [["Same 20-page policy in every support chat", "Prompt caching"], ["Overnight report on 10,000 documents", "Message Batches API"], ["A check developers wait on before merging", "Normal real-time requests"]],
+  why: "Caching for repeated prefixes, batches for work nobody waits on, real-time for blocking checks." });
+Q("1.6c", 1, { t: "tf", claim: "The Message Batches API is about 50% cheaper but can take up to 24 hours.", a: true,
+  why: "True. That's why it suits only work nobody is waiting on." });
+Q("1.6c", 2, { t: "mc", q: "Which workload fits the Message Batches API?", opts: ["A live chat reply", "A blocking pre-merge check", "An overnight report on 10,000 documents", "An autocomplete suggestion"], a: 2,
+  why: "Batches can take hours. Only latency-tolerant work fits." });
+Q("1.6c", 3, { t: "design", q: "A live support chat re-sends a long policy manual every turn. How do you cut cost?", A: { h: "Prompt caching", b: "Cache the repeated manual at the start of each request." }, B: { h: "Batches API", b: "Send each chat turn through the Message Batches API." }, a: "A",
+  why: "Customers can't wait hours for a batch. Caching cuts cost in real time." });
+Q("1.6c", 4, { t: "mc", scenario: CI, q: "Your manager proposes moving the blocking pre-merge check to the Message Batches API to save 50%. Your assessment?", opts: ["Agree: batches finish within minutes", "Keep it real-time: batches have no latency guarantee", "Agree, if you add prompt caching", "Agree, and move every workflow to batches"], a: 1,
+  why: "Batches can take up to 24 hours with no latency SLA. Developers waiting on a merge can't use them." });
+
+
+/* Added after review: level gaps */
+Q("1.4a", 2, { t: "blank", q: "Complete the rule.", text: "Branch on ___, not on the reply's ___.", answers: ["stop_reason", "wording"], bank: ["stop_reason", "wording", "usage", "model"],
+  why: "The structured field is reliable; the wording isn't." });
+Q("1.4b", 4, { t: "mc", scenario: DEV, q: "Your loop keeps going while stop_reason is tool_use and ends on end_turn. A teammate wants it to also end on any reply that contains text. Assessment?", opts: ["Reject it: tool_use replies can include text", "Accept it: text means Claude is done", "Accept it, but only for long replies", "Reject it: text never appears with tools"], a: 0,
+  why: "Claude often writes a sentence before a tool call. Ending on text would skip the tool and leave the task unfinished." });
+Q("1.4c", 3, { t: "design", scenario: SUP, q: "A reply comes back with stop_reason `refusal`. How should the support app respond?", A: { h: "Retry", b: "Re-send the same request with backoff until it works." }, B: { h: "Handle the decline", b: "Treat it as a decline and show a fallback reply." }, a: "B",
+  why: "A refusal isn't a transient error. Re-sending the same input won't change it, so handle it on purpose." });
+Q("1.5a", 3, { t: "design", q: "A long summary keeps getting cut off with stop_reason `max_tokens`. Which fix addresses the cause?", A: { h: "More output room", b: "Raise max_tokens for this request." }, B: { h: "Less input", b: "Trim the source document before sending it." }, a: "A",
+  why: "max_tokens caps the output. The summary needs more room to write; trimming the input doesn't raise that cap." });
+Q("1.6b", 3, { t: "design", q: "A teammate turns on prompt caching and wants to stop sending the chat history to save tokens. What should you do?", A: { h: "Cache and keep history", b: "Use caching and keep sending the full history." }, B: { h: "Cache instead of history", b: "Use caching and send only the new messages." }, a: "A",
+  why: "Caching doesn't store the conversation. Without the history, Claude forgets earlier turns." });
+
+/* Checkpoints draw level 3–4 questions from the unit's pools, at least one per lesson. */
+const CHECKPOINTS = { 1: { title: "Checkpoint 1", pass: 0.8, size: 10 } };
+
+/* ---------- state & storage ---------- */
+const KEY = "ccarf-path-v1";
+const blank = () => ({ v: 2, xp: 0, streak: { n: 0, last: null, freezes: 0 }, done: {}, cps: {}, sk: {}, seen: {}, missedQ: {}, days: {} });
+const migrate = o => { const b = Object.assign(blank(), o); if (!o.v || o.v < 2) { b.v = 2; b.sk = {}; b.seen = {}; b.missedQ = {}; delete b.missed; } return b; };
+let mem = null;
+const load = () => { try { const s = localStorage.getItem(KEY); if (s) return migrate(JSON.parse(s)); } catch (e) {} return mem || blank(); };
+let S = load();
+const save = () => { S.updated = Date.now(); mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} pushCloud(); };
+
+/* ---------- cloud sync (Claude-hosted version only) ----------
+   Progress is kept in your private db document so it survives app restarts and syncs across devices.
+   The offline phone app has no window.claude and keeps progress on the device. */
+let CLOUD = null, cloudState = "off", pushTimer = null, writing = Promise.resolve();
+function pushCloud() {
+  if (!CLOUD) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    const body = JSON.parse(JSON.stringify(S));
+    writing = writing.then(() => CLOUD.set(body)).then(() => { cloudState = "synced"; }).catch(e => {
+      if (e && (e.code === "invalid_argument" || e.code === "revoked" || e.code === "not_granted" || e.code === "capability_disabled")) { CLOUD = null; cloudState = "off"; }
+      else cloudState = "pending";
+    });
+  }, 1200);
+}
+async function initCloud() {
+  try {
+    if (!window.claude || typeof window.claude.use !== "function") return;
+    const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+    if (!db || !user) return;
+    const id = await user.id();
+    if (!id) return;
+    const ref = db.doc("data/users/" + id + "/progress");
+    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej({ code: "timeout" }), 10000))]);
+    CLOUD = ref; cloudState = "synced";
+    const remote = snap && snap.exists ? snap.data() : null;
+    if (remote && (remote.updated || 0) > (S.updated || 0)) {
+      S = migrate(JSON.parse(JSON.stringify(remote)));
+      mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+      if (!R) renderHome();
+    } else if (S.updated) pushCloud();
+  } catch (e) { cloudState = "off"; }
+}
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const shuffleNot = a => { if (a.length < 2) return a.slice(); let b; do { b = shuffle(a); } while (b.every((x, i) => x === a[i])); return b; };
+const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
+const toast = msg => { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const QBY = {}; QB.forEach(q => { QBY[q.id] = q; });
+const lessonIds = u => Object.keys(LESSONS).filter(k => k.startsWith(u + "."));
+const unitOf = id => +String(id).split(".")[0];
+
+const I = {
+  flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 4-3 5.5-3 9a3 3 0 0 0 6 0c0-1.5-.7-2.4-1.2-3.4 2.6 1 5.2 3.8 5.2 7.4A7 7 0 0 1 5 15c0-5.6 5.4-8.2 7-13z"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.2 0 3.6 1.2 5.3 3 1.7-1.8 3.1-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5V5.5"/></svg>',
+  flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>',
+  redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>'
+};
+
+I.target = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>';
+I.dumbbell = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>';
+I.chart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
+
+/* ---------- mastery model ----------
+   m = 0..4 per skill. Served difficulty = one level above current mastery.
+   Spacing interval grows with level; past it, mastery decays slowly. */
+const LEVEL_NAMES = ["New", "Recognize", "Apply", "Judge", "Exam-ready"];
+const INTERVAL = [1, 1, 3, 7, 14];
+function eff(s) {
+  const r = S.sk[s]; if (!r) return 0;
+  const lvl = Math.floor(r.m), over = dayDiff(r.last, today()) - INTERVAL[lvl];
+  return over > 0 ? Math.max(0, r.m - Math.min(1.5, 0.12 * over)) : r.m;
+}
+const target = s => clamp(Math.floor(eff(s)) + 1, 1, 4);
+function record(q, ok) {
+  const s = q.s, m0 = eff(s), r = S.sk[s] || (S.sk[s] = { m: 0, last: today(), ok: 0, bad: 0, owed: 0 });
+  if (ok) {
+    const gain = q.l > Math.floor(m0) ? 0.6 : q.l === Math.floor(m0) ? 0.3 : 0.12;
+    r.m = Math.min(4, m0 + gain); r.ok++; r.owed = Math.max(0, r.owed - 1);
+    if (S.missedQ[q.id]) S.missedQ[q.id] = Math.max(0, S.missedQ[q.id] - 1);
+  } else {
+    r.m = Math.max(0, m0 - 0.6); r.bad++; r.owed = Math.min(3, r.owed + 1);
+    S.missedQ[q.id] = (S.missedQ[q.id] || 0) + 1;
+  }
+  r.last = today();
+  S.seen[q.id] = (S.seen[q.id] || 0) + 1;
+}
+/* Pick a question for a skill near a level: prefer exact level, unseen, not used this session, not recently missed. */
+function pick(s, lvl, used, opts = {}) {
+  const pool = QB.filter(q => q.s === s && !used.has(q.id) && (!opts.min || q.l >= opts.min));
+  if (!pool.length) return null;
+  let best = null, bs = Infinity;
+  for (const q of pool) {
+    const sc = Math.abs(q.l - lvl) * 10 + (q.l > lvl ? 2 : 0) + (S.seen[q.id] || 0) * 3 + (opts.avoidMissed && S.missedQ[q.id] ? 6 : 0) + Math.random() * 2.5;
+    if (sc < bs) { bs = sc; best = q; }
+  }
+  return best;
+}
+const studiedSkills = () => Object.keys(LESSONS).filter(l => S.done[l]).flatMap(l => LESSONS[l].skills);
+const owedSkills = () => Object.keys(S.sk).filter(s => S.sk[s].owed > 0);
+
+/* ---------- path ---------- */
+function unitStops(u) {
+  const ids = lessonIds(u), out = [];
+  ids.forEach((id, i) => {
+    out.push({ kind: "lesson", id, label: `${id} ${LESSONS[id].title}` });
+    if ((i + 1) % 3 === 0) out.push({ kind: "practice", id: `P${u}-${(i + 1) / 3}`, label: "Practice", after: ids.slice(0, i + 1) });
+  });
+  out.push({ kind: "review", id: `UR${u}`, label: "Unit review" });
+  if (CHECKPOINTS[u]) out.push({ kind: "cp", id: `CP${u}`, u, label: CHECKPOINTS[u].title });
+  return out;
+}
+const allStops = () => UNITS.filter(u => u.ready).flatMap(u => unitStops(u.n));
+const isDone = st => st.kind === "cp" ? !!(S.cps[st.u] && S.cps[st.u].passed) : !!S.done[st.id];
+function nextStop() { return allStops().find(st => !isDone(st)) || null; }
+function stopOpen(st) {
+  if (isDone(st)) return true;
+  const n = nextStop(); return !!n && n.id === st.id;
+}
+
+/* ---------- top bar ---------- */
+function homeBar() {
+  return `<div class="top"><div class="stat" style="color:var(--accent)" aria-label="Day streak">${I.flame}<span>${liveStreak()}</span></div>
+  <div class="stat" style="color:#d9a400" aria-label="Total XP">${I.star}<span>${S.xp} XP</span></div><div class="grow"></div>
+  <button class="iconbtn" id="progress" aria-label="Progress by skill">${I.chart}</button>
+  <button class="iconbtn" id="settings" aria-label="Settings and backup">${I.gear}</button></div>`;
+}
+function bumpStreak() {
+  const t = today(), st = S.streak;
+  if (st.last === t) return false;
+  const gap = st.last ? dayDiff(st.last, t) : 99;
+  if (gap === 1) st.n += 1;
+  else if (gap === 2 && st.freezes > 0) { st.freezes -= 1; st.n += 1; }
+  else st.n = 1;
+  st.last = t;
+  if (st.n % 7 === 0 && st.freezes < 2) st.freezes += 1;
+  return true;
+}
+function liveStreak() { const st = S.streak; if (!st.last) return 0; const g = dayDiff(st.last, today()); return g <= 1 || (g === 2 && st.freezes > 0) ? st.n : 0; }
+
+/* ---------- home ---------- */
+function renderHome() {
+  const n = nextStop();
+  let h = homeBar() + `<main>`;
+  const studied = studiedSkills().length;
+  if (studied) h += `<button class="reviewcard" id="review">${I.redo}<span><b>Quick review</b><br><span class="muted small">${owedSkills().length ? `${owedSkills().length} skill${owedSkills().length > 1 ? "s" : ""} to shore up, plus spaced review` : "Spaced review of what you've learned"}</span></span></button>`;
+  for (const u of UNITS) {
+    if (!u.ready) continue;
+    h += `<section class="unit"><div class="unithead"><b>Unit ${u.n}</b><span>${esc(u.title)}</span><small>${esc(u.blurb)}</small></div>`;
+    const stops = unitStops(u.n);
+    const xs = [50, 72, 50, 28];
+    h += `<div class="trail"><svg class="line" viewBox="0 0 100 ${stops.length * 96}" preserveAspectRatio="none" aria-hidden="true"><path d="${stops.map((s, i) => `${i ? "L" : "M"}${xs[i % 4]} ${i * 96 + 48}`).join("")}" fill="none" stroke="var(--line)" stroke-width="10" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+    stops.forEach((s, i) => {
+      const done = isDone(s), isNext = n && n.id === s.id, open = done || isNext;
+      const cls = done ? "done" : isNext ? "next" : "lock";
+      const icon = done ? I.check : !open ? I.lock : { lesson: I.book, practice: I.dumbbell, review: I.target, cp: I.flag }[s.kind];
+      const x = xs[i % 4], left = x <= 50;
+      h += `<div class="stoprow"><button class="stop ${cls} ${s.kind === "cp" ? "cp" : ""} ${s.kind === "practice" || s.kind === "review" ? "pr" : ""}" style="left:${x}%" data-id="${s.id}" ${open ? "" : "disabled"} aria-label="${esc(s.label)}${done ? ", done" : open ? "" : ", locked"}">${icon}</button>
+      <div class="stoplabel ${open ? "" : "muted"}" style="${left ? `left:calc(${x}% + 48px)` : `right:calc(${100 - x}% + 48px);text-align:right`}">${esc(s.label)}</div></div>`;
+    });
+    h += `</div></section>`;
+  }
+  h += `<h2 style="margin-top:4px">Coming next</h2><p class="muted small" style="margin-top:0">These units unlock as they're written and once you pass the checkpoint before them.</p><div class="lockedlist">${UNITS.filter(u => !u.ready).map(u => `<div><span>${u.n}. ${esc(u.title)}</span><span>${u.lessons} lessons</span></div>`).join("")}</div></main>`;
+  app.innerHTML = h;
+  $("#settings").onclick = renderSettings;
+  $("#progress").onclick = renderProgress;
+  if ($("#review")) $("#review").onclick = () => startMix("quick");
+  const map = Object.fromEntries(allStops().map(s => [s.id, s]));
+  app.querySelectorAll(".stop:not([disabled])").forEach(b => b.onclick = () => openStop(map[b.dataset.id]));
+  const nb = app.querySelector(".stop.next");
+  if (nb) nb.scrollIntoView({ block: "center" });
+}
+function openStop(st) {
+  if (st.kind === "lesson") startLesson(st.id);
+  else if (st.kind === "practice") startMix("practice", st);
+  else if (st.kind === "review") startUnitReview(st);
+  else startCheckpoint(st);
+}
+
+/* ---------- session builders ---------- */
+let R = null;
+const newSession = (mode, items, extra = {}) => Object.assign({ mode, items, pos: 0, hearts: Infinity, xp: 0, mistakes: 0, firstTry: {}, used: new Set(items.filter(i => i.q).map(i => i.q.id)), retry: [], skills: new Set(items.filter(i => i.q).map(i => i.q.s)) }, extra);
+const exItem = q => ({ type: "ex", q, e: q, eid: q.id });
+
+function startLesson(id) {
+  const L = LESSONS[id], used = new Set(), qs = [];
+  for (const s of L.skills) {
+    const t = target(s);
+    const a = pick(s, t, used); if (a) { used.add(a.id); qs.push(a); }
+    const b = pick(s, Math.min(4, t + 1), used); if (b) { used.add(b.id); qs.push(b); }
+  }
+  const closer = shuffle(L.skills).map(s => pick(s, 4, used, { min: 4 })).find(Boolean);
+  qs.sort((x, y) => x.l - y.l || Math.random() - 0.5);
+  if (closer) qs.push(closer);
+  const items = L.cards.map((c, i) => ({ type: "card", c, i, n: L.cards.length })).concat(qs.map(exItem));
+  R = newSession("lesson", items, { id, hearts: 3, total: qs.length });
+  step();
+}
+/* Practice / quick review: ~40% owed (missed) skills, ~40% due, ~20% older units. */
+function startMix(mode, st) {
+  const pool = [...new Set(st ? st.after.flatMap(l => LESSONS[l].skills).concat(studiedSkills()) : studiedSkills())];
+  if (!pool.length) { renderHome(); return; }
+  const N = mode === "practice" ? 10 : 8, curUnit = st ? unitOf(st.after[0]) : Math.max(...pool.map(unitOf));
+  const owed = shuffle(pool.filter(s => S.sk[s] && S.sk[s].owed > 0)).sort((a, b) => eff(a) - eff(b));
+  const due = pool.slice().sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5) * 0.6);
+  const older = shuffle(pool.filter(s => unitOf(s) < curUnit));
+  const plan = [];
+  const take = (list, k) => { for (const s of list) { if (k <= 0) break; plan.push(s); k--; } };
+  take(owed, Math.round(N * 0.4)); take(older, Math.round(N * 0.2));
+  let guard = 0;
+  while (plan.length < N && guard++ < 200) { const s = due[guard % due.length]; if (plan.filter(x => x === s).length < 2) plan.push(s); }
+  const used = new Set(), qs = [];
+  for (const s of plan) { const q = pick(s, target(s), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
+  R = newSession(mode, shuffle(qs).map(exItem), { stop: st, total: qs.length });
+  step();
+}
+function startUnitReview(st) {
+  const u = +st.id.slice(2), used = new Set(), qs = [];
+  const lessons = lessonIds(u);
+  for (const l of lessons) { const s = LESSONS[l].skills.slice().sort((a, b) => eff(a) - eff(b))[0]; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
+  const rest = lessons.flatMap(l => LESSONS[l].skills).sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5));
+  for (const s of rest) { if (qs.length >= 12) break; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
+  R = newSession("review", shuffle(qs).map(exItem), { stop: st, total: qs.length });
+  step();
+}
+function startCheckpoint(st) {
+  const u = st.u, used = new Set(), qs = [];
+  for (const l of shuffle(lessonIds(u))) { for (const s of shuffle(LESSONS[l].skills)) { const q = pick(s, 4, used, { min: 3 }); if (q) { used.add(q.id); qs.push(q); break; } } }
+  const skills = shuffle(lessonIds(u).flatMap(l => LESSONS[l].skills));
+  for (const s of skills) { if (qs.length >= 10) break; if (qs.some(q => q.s === s)) continue; const q = pick(s, 4, used, { min: 3 }); if (q) { used.add(q.id); qs.push(q); } }
+  R = newSession("cp", shuffle(qs).map(exItem), { stop: st, u, total: qs.length, correct: 0 });
+  step();
+}
+
+function sessionBar() {
+  const pct = Math.min(100, Math.round(R.pos / R.items.length * 100));
+  const hearts = R.hearts === Infinity ? "" : `<div class="hearts" aria-label="${R.hearts} hearts left">${[0, 1, 2].map(i => `<span style="color:${i < R.hearts ? "var(--bad)" : "var(--lock)"}">${I.heart}</span>`).join("")}</div>`;
+  return `<div class="top"><button class="iconbtn" id="quit" aria-label="Quit">${I.x}</button><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>${hearts}</div>`;
+}
+function step() {
+  if (R.pos >= R.items.length) {
+    if (R.retry.length) { R.items = R.items.concat(R.retry); R.retry = []; }
+    else return finish();
+  }
+  const it = R.items[R.pos];
+  it.type === "card" ? showCard(it) : showEx(it);
+}
+function wireQuit() { $("#quit").onclick = () => { R = null; save(); renderHome(); }; }
+function showCard(it) {
+  const c = it.c;
+  app.innerHTML = sessionBar() + `<main><div class="label">Concept ${it.i + 1} of ${it.n}</div><div class="card"><h2>${esc(c.h)}</h2>${c.b.split("\n").map(p => `<p>${md(p)}</p>`).join("")}${c.code ? `<pre><code>${esc(c.code)}</code></pre>` : ""}</div></main><div class="foot"><button class="btn" id="go">Continue</button></div>`;
+  wireQuit();
+  $("#go").onclick = () => { R.pos++; step(); };
+}
+
+/* ---------- exercise renderers ---------- */
+const TYPE_LABEL = { mc: "Pick the answer", tf: "True or trap?", match: "Match the pairs", order: "Put in order", blank: "Fill the blanks", bug: "Spot the bug", design: "Pick the better design" };
+function showEx(it) {
+  const e = it.e;
+  const label = e.scenario ? "Scenario question" : e.multi ? "Select TWO" : TYPE_LABEL[e.t];
+  let body = `<main data-qid="${esc(e.id || "")}"><div class="label">${label} <span class="lvtag">${LEVEL_NAMES[e.l] || ""}</span></div>${e.scenario ? `<div class="scen">${esc(e.scenario)}</div>` : ""}`;
+  const st = { sel: null };
+  it.st = st;
+  if (e.t === "mc") {
+    body += `<h2>${md(e.q)}</h2>${e.multi ? `<p class="muted small" style="margin-top:-2px">Select two answers.</p>` : ""}<div class="stack" id="opts">${shuffle(e.opts.map((o, i) => i)).map(i => `<button class="opt" data-i="${i}">${md(e.opts[i])}</button>`).join("")}</div>`;
+  } else if (e.t === "tf") {
+    body += `<div class="claim">${md(e.claim)}</div><div class="tfrow" id="opts"><button class="opt" data-i="1">True</button><button class="opt" data-i="0">Trap</button></div>`;
+  } else if (e.t === "design") {
+    body += `<h2>${md(e.q)}</h2><div class="designs" id="opts">${shuffle(["A", "B"]).map((k, pos) => `<button class="opt" data-i="${k}"><b>${"AB"[pos]}. ${md(e[k].h)}</b>${md(e[k].b)}</button>`).join("")}</div>`;
+  } else if (e.t === "bug") {
+    body += `<h2>${md(e.q)}</h2><div class="stack" id="opts" style="gap:6px">${e.lines.map((l, i) => `<button class="opt codeopt" data-i="${i}">${esc(l)}</button>`).join("")}</div>`;
+  } else if (e.t === "match") {
+    st.left = shuffle(e.pairs.map((p, i) => i)); st.right = shuffle(e.pairs.map((p, i) => i)); st.done = new Set(); st.l = null; st.r = null; st.err = false;
+    body += `<h2>${md(e.q)}</h2><div class="matchgrid"><div class="col">${st.left.map(i => `<button class="chip" data-side="l" data-i="${i}">${md(e.pairs[i][0])}</button>`).join("")}</div><div class="col">${st.right.map(i => `<button class="chip" data-side="r" data-i="${i}">${md(e.pairs[i][1])}</button>`).join("")}</div></div>`;
+  } else if (e.t === "order") {
+    st.pool = shuffleNot(e.steps.map((s, i) => i)); st.picked = [];
+    body += `<h2>${md(e.q)}</h2><p class="muted small" style="margin-top:-2px">Tap the steps in order. Tap a placed step to remove it.</p><div class="slots" id="slots"></div><div class="pool" id="pool"></div>`;
+  } else if (e.t === "blank") {
+    st.fill = e.answers.map(() => null); st.bank = shuffle(e.bank.map((w, i) => i));
+    body += `<h2>${md(e.q)}</h2><div class="sentence" id="sentence"></div><div class="bank" id="bank"></div>`;
+  }
+  body += `</main><div class="foot" id="foot"><button class="btn" id="check" disabled>Check</button></div>`;
+  app.innerHTML = sessionBar() + body;
+  wireQuit();
+  const check = $("#check");
+  const ready = v => { check.disabled = !v; };
+  if (["mc", "tf", "design", "bug"].includes(e.t)) {
+    const btns = [...app.querySelectorAll("#opts .opt")];
+    st.multi = new Set();
+    btns.forEach(b => b.onclick = () => {
+      if (e.multi) { const i = +b.dataset.i; st.multi.has(i) ? st.multi.delete(i) : st.multi.size < 2 && st.multi.add(i); btns.forEach(x => x.classList.toggle("sel", st.multi.has(+x.dataset.i))); ready(st.multi.size === 2); }
+      else { st.sel = b.dataset.i; btns.forEach(x => x.classList.toggle("sel", x === b)); ready(true); }
+    });
+    check.onclick = () => {
+      let ok, ans = "";
+      btns.forEach(b => b.disabled = true);
+      if (e.t === "mc" && e.multi) { ok = e.a.length === st.multi.size && e.a.every(i => st.multi.has(i)); btns.forEach(b => { const i = +b.dataset.i; if (e.a.includes(i)) b.classList.add("right"); else if (st.multi.has(i)) b.classList.add("wrong"); }); }
+      else if (e.t === "mc" || e.t === "bug") { ok = +st.sel === e.a; btns.forEach(b => { if (+b.dataset.i === e.a) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); }
+      else if (e.t === "tf") { const want = e.a ? "1" : "0"; ok = st.sel === want; btns.forEach(b => { if (b.dataset.i === want) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); ans = ok ? "" : `Answer: ${e.a ? "True" : "Trap"}`; }
+      else if (e.t === "design") { ok = st.sel === e.a; btns.forEach(b => { if (b.dataset.i === e.a) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); }
+      grade(it, ok, ans);
+    };
+  } else if (e.t === "match") {
+    app.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+      if (st.done.has(+b.dataset.i) && b.classList.contains("ok")) return;
+      const side = b.dataset.side;
+      app.querySelectorAll(`.chip[data-side="${side}"]`).forEach(x => x.classList.remove("sel"));
+      b.classList.add("sel"); st[side] = b;
+      if (st.l && st.r) {
+        const L = st.l, Rb = st.r; st.l = st.r = null;
+        if (L.dataset.i === Rb.dataset.i) {
+          [L, Rb].forEach(x => { x.classList.remove("sel"); x.classList.add("ok"); x.disabled = true; });
+          st.done.add(+L.dataset.i);
+          if (st.done.size === e.pairs.length) { check.textContent = "Continue"; ready(true); }
+        } else {
+          st.err = true;
+          [L, Rb].forEach(x => { x.classList.remove("sel"); x.classList.add("no"); setTimeout(() => x.classList.remove("no"), 400); });
+        }
+      }
+    });
+    check.onclick = () => grade(it, !st.err, st.err ? "You mismatched at least one pair." : "");
+  } else if (e.t === "order") {
+    const draw = () => {
+      $("#slots").innerHTML = st.picked.length ? st.picked.map((i, k) => `<button class="chip" data-k="${k}"><span class="num">${k + 1}</span><span>${md(e.steps[i])}</span></button>`).join("") : `<span class="muted small" style="padding:8px">Your order appears here</span>`;
+      $("#pool").innerHTML = st.pool.filter(i => !st.picked.includes(i)).map(i => `<button class="chip" data-i="${i}"><span>${md(e.steps[i])}</span></button>`).join("");
+      app.querySelectorAll("#pool .chip").forEach(b => b.onclick = () => { st.picked.push(+b.dataset.i); draw(); });
+      app.querySelectorAll("#slots .chip").forEach(b => b.onclick = () => { st.picked.splice(+b.dataset.k, 1); draw(); });
+      ready(st.picked.length === e.steps.length);
+    };
+    draw();
+    check.onclick = () => { const ok = st.picked.every((v, k) => v === k); app.querySelectorAll("#slots .chip,#pool .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : ["Correct order:"].concat(e.steps.map((s, k) => `${k + 1}. ${s}`))); };
+  } else if (e.t === "blank") {
+    const parts = e.text.split("___");
+    const draw = () => {
+      $("#sentence").innerHTML = parts.map((p, k) => md(p) + (k < parts.length - 1 ? `<button class="blank ${st.fill[k] !== null ? "filled" : ""}" data-k="${k}" aria-label="Blank ${k + 1}">${st.fill[k] !== null ? esc(e.bank[st.fill[k]]) : "&nbsp;"}</button>` : "")).join("");
+      $("#bank").innerHTML = st.bank.map(i => `<button class="chip ${st.fill.includes(i) ? "used" : ""}" data-i="${i}">${esc(e.bank[i])}</button>`).join("");
+      app.querySelectorAll("#bank .chip:not(.used)").forEach(b => b.onclick = () => { const k = st.fill.indexOf(null); if (k >= 0) { st.fill[k] = +b.dataset.i; draw(); } });
+      app.querySelectorAll(".blank").forEach(b => b.onclick = () => { st.fill[+b.dataset.k] = null; draw(); });
+      ready(!st.fill.includes(null));
+    };
+    draw();
+    check.onclick = () => { const ok = st.fill.every((v, k) => e.bank[v] === e.answers[k]); app.querySelectorAll(".blank,#bank .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : "Answer: " + e.answers.join(" · ")); };
+  }
+}
+
+
+/* ---------- grading & feedback ---------- */
+function grade(it, ok, ans) {
+  const first = !(it.eid in R.firstTry);
+  if (first) R.firstTry[it.eid] = ok;
+  record(it.q, ok);
+  if (ok) {
+    R.xp += first ? 10 : 5;
+    if (R.mode === "cp" && first) R.correct++;
+  } else {
+    R.mistakes++;
+    if (R.hearts !== Infinity) R.hearts--;
+    if (R.mode !== "cp") {
+      /* Come back to the same skill later, asked a different way when the pool allows. */
+      const v = pick(it.q.s, Math.max(1, it.q.l - 1), R.used, { avoidMissed: true }) || pick(it.q.s, it.q.l, R.used) || it.q;
+      R.used.add(v.id);
+      R.retry.push(exItem(v));
+    }
+  }
+  save();
+  const e = it.e, foot = $("#foot");
+  foot.className = `sheet ${ok ? "good" : "bad"}`;
+  foot.innerHTML = `<h3>${ok ? I.check + "Correct" : I.x + "Not quite"}</h3>${Array.isArray(ans) ? `<p class="ans"><b>${ans.map(md).join("<br>")}</b></p>` : ans ? `<p class="ans"><b>${md(ans)}</b></p>` : ""}<p>${md(e.why)}</p>${!ok && R.mode !== "cp" ? `<p class="small muted" style="margin-top:-6px">This skill comes back later in the session, asked another way.</p>` : ""}<button class="btn ${ok ? "good" : "bad"}" id="next">Continue</button>`;
+  const hb = app.querySelector(".hearts");
+  if (hb && R.hearts !== Infinity) hb.outerHTML = sessionBar().match(/<div class="hearts"[\s\S]*?<\/div>/)[0];
+  $("#next").onclick = () => { if (R.hearts <= 0) return outOfHearts(); R.pos++; step(); };
+  $("#next").focus();
+}
+function outOfHearts() {
+  const id = R.id;
+  app.innerHTML = `<main class="center" style="padding-top:12vh"><div style="color:var(--bad);width:72px;margin:0 auto">${I.heart}</div><h1>Out of hearts</h1><p class="muted">Restart the lesson to try again. You'll get a fresh set of questions on the same skills.</p><div class="stack" style="margin-top:24px"><button class="btn" id="again">Restart lesson</button><button class="btn ghost" id="home">Back to the path</button></div></main>`;
+  $("#again").onclick = () => startLesson(id);
+  $("#home").onclick = () => { R = null; renderHome(); };
+}
+const bar5 = m => `<span class="lv" aria-label="${LEVEL_NAMES[Math.floor(m)]}">${[1, 2, 3, 4].map(i => `<i class="${m >= i ? "on" : m > i - 1 ? "half" : ""}"></i>`).join("")}</span>`;
+function skillRows(skills) {
+  return `<div class="skills">${skills.map(s => { const m = eff(s); return `<div class="skrow"><span>${esc(SKILLS[s].name)}</span>${bar5(m)}<span class="lvname">${LEVEL_NAMES[Math.floor(m)]}</span></div>`; }).join("")}</div>`;
+}
+function finish() {
+  const r = R;
+  const firstOk = Object.values(r.firstTry).filter(Boolean).length;
+  const acc = r.total ? Math.round(firstOk / r.total * 100) : 0;
+  let title, sub, extra = "", passedNow = true;
+  if (r.mode === "lesson") {
+    const L = LESSONS[r.id], perfect = r.mistakes === 0;
+    if (perfect) r.xp += 20;
+    const prev = S.done[r.id];
+    S.done[r.id] = { best: Math.max(acc, prev ? prev.best : 0), perfect: perfect || !!(prev && prev.perfect) };
+    title = perfect ? "Perfect lesson!" : "Lesson complete";
+    sub = esc(L.title);
+    extra = `<div class="note" style="text-align:left"><b>Takeaway.</b> ${md(L.takeaway)}</div>${L.note ? `<div class="note" style="text-align:left"><b>In today's docs.</b> ${md(L.note)}</div>` : ""}<h2 style="text-align:left;margin-top:18px;font-size:17px">Your skills</h2>${skillRows(L.skills)}<div class="srcs" style="text-align:left">Read more: ${L.src.map(k => SRC[k][1] ? `<a href="${SRC[k][1]}">${esc(SRC[k][0])}</a>` : esc(SRC[k][0])).join(" · ")}</div>`;
+  } else if (r.mode === "cp") {
+    const C = CHECKPOINTS[r.u], score = r.total ? r.correct / r.total : 0;
+    passedNow = score >= C.pass;
+    const prev = S.cps[r.u];
+    S.cps[r.u] = { best: Math.max(Math.round(score * 100), prev ? prev.best : 0), passed: passedNow || !!(prev && prev.passed) };
+    title = passedNow ? "Checkpoint passed" : "Not yet: 80% needed";
+    sub = `${r.correct} of ${r.total} correct`;
+    extra = passedNow ? `<p class="muted">Unit ${r.u + 1} unlocks here once it's written. Keep your skills fresh with Quick review.</p>` : `<p class="muted">Practice the skills below, then try again. Retries use different questions.</p>${skillRows([...r.skills])}`;
+  } else {
+    if (r.stop) S.done[r.stop.id] = { best: acc };
+    title = r.mode === "practice" ? "Practice complete" : r.mode === "review" ? "Unit review complete" : "Review complete";
+    sub = "Skills you practiced";
+    extra = skillRows([...r.skills].sort());
+  }
+  S.xp += r.xp;
+  S.days[today()] = (S.days[today()] || 0) + r.xp;
+  const bumped = bumpStreak();
+  save();
+  const retry = r.mode === "cp" && !(S.cps[r.u] && S.cps[r.u].passed);
+  app.innerHTML = `<main class="center" style="padding-top:6vh"><h1>${title}</h1><p class="muted" style="margin:0">${sub}</p>
+  <div class="kpis"><div><b>+${r.xp}</b><span>XP</span></div><div><b>${acc}%</b><span>first-try accuracy</span></div><div><b>${liveStreak()}</b><span>day streak${bumped && S.streak.n > 1 ? " +1" : ""}</span></div></div>${extra}</main>
+  <div class="foot"><div class="stack">${retry ? `<button class="btn" id="again">Try again</button>` : ""}<button class="btn ${retry ? "ghost" : ""}" id="home">Continue</button></div></div>`;
+  R = null;
+  $("#home").onclick = renderHome;
+  if ($("#again")) $("#again").onclick = () => startCheckpoint(allStops().find(s => s.id === `CP${r.u}`));
+}
+
+/* ---------- progress ---------- */
+function renderProgress() {
+  const ready = UNITS.filter(u => u.ready);
+  const skills = ready.flatMap(u => lessonIds(u.n).flatMap(l => LESSONS[l].skills));
+  const dom = {};
+  skills.forEach(s => { const d = SKILLS[s].d; (dom[d] = dom[d] || []).push(eff(s)); });
+  const totalM = skills.reduce((a, s) => a + eff(s), 0) / (skills.length * 4);
+  let h = `<div class="top"><button class="iconbtn" id="back" aria-label="Back">${I.x}</button><div class="grow"><b>Your mastery</b></div></div><main>
+  <div class="sect"><h2>Exam domains</h2><p class="muted small" style="margin-top:0">Average mastery of the skills taught so far, next to each domain's exam weight. Domains with no skills yet show as not started.</p>
+  <div class="doms">${Object.entries(DOMAINS).map(([d, [name, w]]) => { const v = dom[d]; const pct = v ? Math.round(v.reduce((a, b) => a + b, 0) / (v.length * 4) * 100) : null; return `<div class="dom"><div class="domtop"><span>${esc(name)}</span><span class="muted">${w}% of exam</span></div><div class="dbar"><i style="width:${pct || 0}%"></i></div><div class="small muted">${pct === null ? "Not started" : `${pct}% mastery · ${v.length} skill${v.length > 1 ? "s" : ""}`}</div></div>`; }).join("")}</div></div>
+  <p class="small muted">Overall: ${Math.round(totalM * 100)}% across ${skills.length} skills. Levels: Recognize → Apply → Judge → Exam-ready. Skills fade if you skip practice past their interval.</p>`;
+  for (const u of ready) {
+    h += `<div class="sect"><h2>Unit ${u.n} · ${esc(u.title)}</h2>`;
+    for (const l of lessonIds(u.n)) h += `<div class="small" style="font-weight:700;margin:12px 0 4px">${l} ${esc(LESSONS[l].title)}</div>${skillRows(LESSONS[l].skills)}`;
+    h += `</div>`;
+  }
+  app.innerHTML = h + `</main>`;
+  $("#back").onclick = renderHome;
+}
+
+/* ---------- settings / backup ---------- */
+const encode = () => "CCARF1." + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+function decode(code) {
+  const c = code.trim();
+  if (!c.startsWith("CCARF1.")) throw new Error("That isn't a CCAR-F backup code.");
+  const o = JSON.parse(decodeURIComponent(escape(atob(c.slice(7)))));
+  if (typeof o !== "object" || typeof o.xp !== "number" || !o.done) throw new Error("The code is damaged.");
+  return migrate(o);
+}
+function renderSettings() {
+  const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length;
+  app.innerHTML = `<div class="top"><button class="iconbtn" id="back" aria-label="Back">${I.x}</button><div class="grow"><b>Progress and backup</b></div></div><main>
+  <div class="kpis"><div><b>${S.xp}</b><span>total XP</span></div><div><b>${lessonsDone}</b><span>lessons done</span></div><div><b>${liveStreak()}</b><span>day streak</span></div></div>
+  <div class="sect"><h2>Back up your progress</h2><p class="muted small">${CLOUD ? "Progress syncs to your Claude account automatically." : "Progress is saved on this device, even offline."} Copy this code somewhere safe to restore it later or on another phone.</p><textarea id="code" readonly aria-label="Backup code"></textarea><div style="margin-top:10px"><button class="btn" id="copy">Copy backup code</button></div></div>
+  <div class="sect"><h2>Restore from a code</h2><p class="muted small">This replaces the progress on this device.</p><textarea id="incode" aria-label="Paste backup code" placeholder="Paste a CCARF1. code"></textarea><div id="restorebox" style="margin-top:10px"><button class="btn ghost" id="restore">Restore</button></div></div>
+  <div class="sect"><h2>Start over</h2><div id="resetbox"><button class="btn ghost" id="reset">Reset all progress</button></div></div>
+  <p class="muted small">Streak freezes: ${S.streak.freezes} (earn one every 7-day streak, up to 2).</p></main>`;
+  $("#code").value = encode();
+  $("#back").onclick = renderHome;
+  $("#copy").onclick = async () => { try { await navigator.clipboard.writeText($("#code").value); toast("Backup code copied"); } catch (e) { $("#code").select(); toast("Select the code and copy it"); } };
+  $("#restore").onclick = () => {
+    let o; try { o = decode($("#incode").value); } catch (e) { toast(e.message); return; }
+    $("#restorebox").innerHTML = `<p class="small"><b>Replace current progress with this backup (${o.xp} XP, ${Object.keys(o.done).filter(k => LESSONS[k]).length} lessons)?</b></p><div class="row"><button class="btn" id="yes">Replace</button><button class="btn ghost" id="no">Cancel</button></div>`;
+    $("#yes").onclick = () => { S = o; save(); toast("Progress restored"); renderHome(); };
+    $("#no").onclick = renderSettings;
+  };
+  $("#reset").onclick = () => {
+    $("#resetbox").innerHTML = `<p class="small"><b>Erase all progress on this device?</b> Copy your backup code first if you might want it.</p><div class="row"><button class="btn bad" id="yes">Erase</button><button class="btn ghost" id="no">Cancel</button></div>`;
+    $("#yes").onclick = () => { S = blank(); save(); toast("Progress reset"); renderHome(); };
+    $("#no").onclick = renderSettings;
+  };
+}
+
+renderHome();
+initCloud();
+
+if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {})); }
+
+}
+</script>
+</body>
+</html>
