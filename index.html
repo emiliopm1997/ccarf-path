@@ -151,7 +151,39 @@ textarea{width:100%;min-height:110px;font:13px ui-monospace,Menlo,monospace;bord
 .domtop .muted{font-weight:400;white-space:nowrap}
 .dbar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 3px}
 .dbar i{display:block;height:100%;background:var(--good);border-radius:99px}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw}
+main.withnav{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.toptitle{font-size:17px}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:536px;z-index:6;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px;background:var(--bg);border:2px solid var(--line);border-radius:22px;box-shadow:0 8px 24px light-dark(rgba(23,32,42,.12),rgba(0,0,0,.5))}
+.tab{background:none;border:0;border-radius:16px;min-height:56px;display:grid;place-items:center;gap:2px;padding:6px 2px;color:var(--muted);font-size:12px;font-weight:700}
+.tab svg{width:22px;height:22px}
+.tab.on{background:var(--accent-soft);color:var(--accent)}
+.tab:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pcard{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px;border:2px solid var(--line);border-bottom-width:4px;border-radius:16px;background:var(--bg)}
+.pcard b{display:block;font-size:16px}
+.pcard:disabled{opacity:.55;cursor:default}
+.pic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.pic svg{width:24px;height:24px}
+.linkback{background:none;border:0;color:var(--accent);font-weight:700;padding:8px 0;min-height:44px}
+.fh{font-size:15px;margin:18px 0 8px}
+.frow{display:flex;justify-content:space-between;gap:10px;align-items:center;min-height:48px}
+.frow:disabled{opacity:.5}
+.setup{background:var(--soft);border-radius:14px;padding:12px 14px;font-size:15px;margin-bottom:12px;white-space:pre-line}
+.s2h{font-size:17px;margin:18px 0 10px}
+.elimrow{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.elimopt{font-size:14px;margin-bottom:8px}
+.trapsel{width:100%;min-height:44px;font:16px inherit;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:6px 8px}
+.trapsel.right{border-color:var(--good);background:var(--good-soft)}.trapsel.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.sortrow{border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.sorttext{font-size:15px;margin-bottom:8px}
+.sortbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sortbtns .chip{min-height:44px;font-size:13px}
+.timer{display:flex;align-items:center;gap:5px;font-weight:700;font-variant-numeric:tabular-nums}
+.timer svg{width:20px;height:20px}
+details.rev{border:2px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+details.rev.ok{border-color:var(--good)}details.rev.no{border-color:var(--bad)}
+details.rev summary{cursor:pointer;font-weight:600}
+details.rev p{margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90vw}
 </style>
 </head>
 <body>
@@ -575,6 +607,185 @@ Q("1.5a", 3, { t: "design", q: "A long summary keeps getting cut off with stop_r
 Q("1.6b", 3, { t: "design", q: "A teammate turns on prompt caching and wants to stop sending the chat history to save tokens. What should you do?", A: { h: "Cache and keep history", b: "Use caching and keep sending the full history." }, B: { h: "Cache instead of history", b: "Use caching and send only the new messages." }, a: "A",
   why: "Caching doesn't store the conversation. Without the history, Claude forgets earlier turns." });
 
+
+/* ---------- Phase 4a: harder exercise types (levels 3–4) ----------
+   reason {opts, a, rq?, reasons, ra} · fix {lines, a, fixes, fa} · sort {buckets, items: [text, bucket]} ·
+   elim {opts, a, traps: {optionIndex: trapKey}} · rank {items best → worst} · mc with a: [3 indices] = select THREE ·
+   case {setup, qs: [{q, opts, a, why, s?}]} — linked sub-questions sharing one scenario. */
+
+/* 1.1a */
+Q("1.1a", 3, { t: "fix", q: "This request fails. Tap the faulty line, then fix it.", lines: ["response = client.messages.create(", '    model="claude-opus-5-5",', "    max_tokens=1024,", '    message=[{"role": "user", "content": "Hi"}],', ")"], a: 3,
+  fixes: ['    messages=[{"role": "user", "content": "Hi"}],', '    prompt="Hi",', '    message={"role": "user", "content": "Hi"},'], fa: 0,
+  why: "The required argument is `messages`: a list of turns. `prompt` isn't a Messages API field, and a single `message` object still has the wrong name." });
+Q("1.1a", 3, { t: "sort", q: "Sort each field: required in every request, or optional?", buckets: ["Required", "Optional"], items: [["model", 0], ["max_tokens", 0], ["messages", 0], ["system", 1], ["tools", 1], ["stop_sequences", 1]],
+  why: "Only `model`, `max_tokens` and `messages` are required. Everything else is added when you need it." });
+
+/* 1.1b */
+Q("1.1b", 3, { t: "reason", q: "Where do you put an agent's standing instructions?", opts: ["The top-level `system` parameter", "A `{\"role\": \"system\"}` message first in `messages`", "An assistant message at the start of `messages`"], a: 0,
+  reasons: ["`messages` holds the conversation turns; initial instructions have their own top-level field", "Instructions sent as messages are cached separately and cost less", "A system-role message in the list behaves exactly like the system field"], ra: 0,
+  why: "The messages list is the transcript of user and assistant turns. Standing instructions go in `system`." });
+Q("1.1b", 4, { t: "elim", scenario: SUP, q: "The agent sometimes ignores its tone guide, which is pasted inside the first user message. What's the best fix?", opts: ["Move the guide into the top-level system prompt", "Move the guide into the tool descriptions", "Send the guide as a message with role \"guide\"", "Fine-tune a model on the tone guide"], a: 0,
+  traps: { 1: "scope", 2: "wrong", 3: "over" },
+  why: "Standing guidance belongs in the system prompt. Tool descriptions are for choosing tools, \"guide\" isn't a valid role, and fine-tuning is far beyond a placement fix." });
+
+/* 1.1c */
+Q("1.1c", 3, { t: "fix", q: "Tap the line that will fail, then pick its fix.", lines: ['response = client.messages.create(', '    model="claude-opus-5-5",', '    max_tokens=1024,', '    messages=[{"role": "user", "content": "Hi"}],', ')', 'print(response.content.text)'], a: 5,
+  fixes: ['print("".join(b.text for b in response.content if b.type == "text"))', 'print(next(b.text for b in response.content))', 'print(response.text)'], fa: 0,
+  why: "`content` is a list of typed blocks. Join the `.text` of the text blocks. Taking the first block fails when it isn't text, and the response itself has no `.text`." });
+Q("1.1c", 4, { t: "mc", q: "Select THREE kinds of block that can appear in a response's `content` array.", opts: ["A text block", "A tool_use block", "A thinking block (with extended thinking on)", "A stop_reason block", "A system block"], a: [0, 1, 2],
+  why: "Replies can carry text, tool calls and thinking. `stop_reason` is a separate response field, and system isn't a block in replies." });
+
+/* 1.1d */
+Q("1.1d", 3, { t: "sort", q: "Is each one a request field or a response field?", buckets: ["Request", "Response"], items: [["max_tokens", 0], ["system", 0], ["tools", 0], ["stop_reason", 1], ["usage", 1], ["id (msg_…)", 1]],
+  why: "You send `max_tokens`, `system` and `tools`. The API sends back `stop_reason`, `usage` and the message `id`." });
+Q("1.1d", 4, { t: "reason", scenario: DEV, q: "A cost dashboard must show the real token spend of each request. What do you log?", opts: ["The token counts in each response's `usage` object", "The `max_tokens` value you sent", "The reply's character count divided by four"], a: 0,
+  reasons: ["`usage` reports the tokens actually processed and generated, including cache reads and writes", "`max_tokens` always equals what the request used", "The API doesn't report tokens, so estimates are the only option"], ra: 0,
+  why: "`usage` has the real numbers; with caching on, add the cache read and write counts to `input_tokens`. `max_tokens` is only a ceiling, and character estimates are guesses." });
+
+/* 1.2a */
+Q("1.2a", 3, { t: "reason", q: "With the standard Messages API, you're sending turn 5 of a chat. What must the request contain?", opts: ["All earlier turns plus the new message", "Only the new message", "The new message plus a conversation ID"], a: 0,
+  reasons: ["By default the Messages API keeps no memory between requests", "Earlier turns are cached automatically, so only new text is needed", "Claude only reads the last message anyway"], ra: 0,
+  why: "The standard Messages API is stateless. Whatever Claude should know has to be in this request." });
+Q("1.2a", 4, { t: "elim", scenario: SUP, q: "Customers complain that the agent asks again for details they already gave. What's the best fix?", opts: ["Send the full conversation history with every request", "Raise max_tokens so more of the chat fits", "Build a separate server-side memory service for every chat", "Turn on prompt caching so Claude keeps the chat"], a: 0,
+  traps: { 1: "wrong", 2: "over", 3: "wrong" },
+  why: "The agent forgets because earlier turns aren't sent. max_tokens caps output, caching doesn't store chats, and a whole memory service is far more than sending the history you already have." });
+
+/* 1.2b */
+Q("1.2b", 3, { t: "fix", q: "Claude keeps forgetting the order number. Tap the faulty line, then fix it.", lines: ["messages = []", "while True:", "    text = get_customer_message()", '    messages = [{"role": "user", "content": text}]', "    reply = client.messages.create(model=M, max_tokens=1024, messages=messages)", '    messages.append({"role": "assistant", "content": reply.content})'], a: 3,
+  fixes: ['    messages.append({"role": "user", "content": text})', "    messages = messages[-1:]", '    messages.insert(0, {"role": "user", "content": text})'], fa: 0,
+  why: "Appending keeps the history in order. Keeping only the last message still forgets, and inserting at the front scrambles the transcript." });
+Q("1.2b", 4, { t: "rank", scenario: SUP, q: "The agent forgets details from earlier turns. Your code sends only the newest user turn. Rank these fixes from most to least effective.", items: ["Append every user turn, assistant reply and tool result to the history you send", "Copy key details into a short facts block in each request", "Raise max_tokens", "Send only the latest message to save tokens"],
+  why: "A complete history fixes the cause. A facts block helps but doesn't replace the history. max_tokens has no effect on memory, and sending only the latest message makes forgetting worse." });
+
+/* 1.2c */
+Q("1.2c", 3, { t: "sort", q: "Long chats are expensive. Does each change cut cost safely, or lose context the agent needs?", buckets: ["Cuts cost safely", "Loses needed context"], items: [["Trim tool results to the fields you need", 0], ["Cache the long policy document sent every turn", 0], ["Send only the latest message", 1], ["Drop the system prompt after the first turn", 1]],
+  why: "Trimming and caching cut cost without hiding anything Claude needs. Dropping turns or the system prompt makes Claude forget." });
+Q("1.2c", 4, { t: "reason", scenario: SUP, q: "Each lookup_order result has 40 fields, but returns only need 5. What's the best fix?", opts: ["Trim results to the 5 fields before adding them to the history", "Summarize the whole chat every turn", "Move the chat to the Message Batches API"], a: 0,
+  reasons: ["Tool results stay in the history and are re-sent every turn, so trimming cuts every later request", "Tool results are dropped after one turn, so trimming only speeds up the first call", "Trimming makes answers more accurate, which is where the savings come from"], ra: 0,
+  why: "Bulky tool output gets re-sent on every turn. Trimming it once saves tokens on all of them." });
+
+/* 1.3a */
+Q("1.3a", 3, { t: "sort", q: "System prompt or user message?", buckets: ["System prompt", "User message"], items: [["You are Acme's support agent", 0], ["Answer in under 80 words", 0], ["Where is my order #12345?", 1], ["Text the customer pasted from an email", 1]],
+  why: "Role and standing rules go in the system prompt. What the customer says or pastes is a user turn." });
+Q("1.3a", 4, { t: "elim", scenario: SUP, q: "A team keeps its escalation policy in the first user message of every chat, and agents sometimes skip it. Best first change?", opts: ["Move the policy into the top-level system prompt", "Put the policy in the get_customer tool description", "Turn on prompt caching for the policy text", "Have a human read every transcript and escalate missed cases"], a: 0,
+  traps: { 1: "scope", 2: "other", 3: "symptom" },
+  why: "Standing rules belong in the system prompt. A tool description only guides when to use that tool, caching changes cost rather than behavior, and reading transcripts catches misses after the fact." });
+
+/* 1.3b */
+Q("1.3b", 3, { t: "sort", q: "Is prompt guidance enough, or does the rule need a code check?", buckets: ["Prompt guidance is fine", "Needs a code check"], items: [["Keep replies friendly and brief", 0], ["Use bullet points for order lists", 0], ["Never refund over $500 without a manager", 1], ["Verify identity before any refund", 1]],
+  why: "Style can tolerate the odd miss. Rules about money and identity must hold every time, so they need code." });
+Q("1.3b", 4, { t: "rank", scenario: SUP, q: "The agent occasionally refunds without verifying identity. Rank these fixes from most to least effective.", items: ["A code check that blocks refunds until verification succeeds", "An explicit system prompt rule with examples of verifying first", "Lower max_tokens", "Remove the get_customer tool to simplify the agent"],
+  why: "Code guarantees the order. A clear prompt rule helps but is probabilistic. max_tokens is unrelated, and removing the verification tool makes the problem impossible to fix." });
+
+/* 1.3c */
+Q("1.3c", 3, { t: "reason", q: "The system prompt says \"Always analyze the content thoroughly\", and Claude calls `analyze_content` when `search_web` fits better. First fix?", opts: ["Reword the instruction so it doesn't echo the tool's name", "Delete the search_web tool", "Raise max_tokens"], a: 0,
+  reasons: ["Keywords in the system prompt can steer Claude toward a similarly named tool", "Claude always picks the first tool in the list", "System prompt instructions override tool descriptions entirely"], ra: 0,
+  why: "The wording creates an accidental association with `analyze_content`. Removing the echo lets the tool descriptions do their job." });
+Q("1.3c", 4, { t: "elim", scenario: SUP, q: "The agent answers order questions from memory instead of calling lookup_order. The system prompt just says \"Be helpful.\" Best first fix?", opts: ["Add an explicit rule: call lookup_order before answering any order question", "Build a router that forces lookup_order on every message", "Raise max_tokens so Claude can think longer", "Turn on prompt caching"], a: 0,
+  traps: { 1: "over", 2: "wrong", 3: "other" },
+  why: "A vague prompt is the cause, so an explicit instruction is the proportionate first fix. A router is over-built, max_tokens doesn't change behavior, and caching only affects cost." });
+
+/* 1.4a */
+Q("1.4a", 3, { t: "fix", q: "This loop sometimes stops before running a tool. Tap the faulty line, then fix it.", lines: ["while True:", "    reply = client.messages.create(**params)", '    messages.append({"role": "assistant", "content": reply.content})', '    if reply.content[0].type == "text":', "        break", "    results = run_tools(reply.content)", '    messages.append({"role": "user", "content": results})'], a: 3,
+  fixes: ['    if reply.stop_reason != "tool_use":', "    if len(reply.content) == 1:", '    if "done" in reply.content[0].text:'], fa: 0,
+  why: "Continue only while stop_reason is tool_use; anything else ends the loop, and you then handle end_turn, max_tokens and refusal on purpose. Counting blocks or searching for words are unreliable signals." });
+Q("1.4a", 4, { t: "elim", scenario: DEV, q: "Your agent sometimes stops right after saying \"Let me check the logs.\" What's the best fix?", opts: ["Continue only while stop_reason is tool_use", "Exit when the reply contains the word \"done\"", "Add \"always finish your work\" to the system prompt", "Add a second agent that re-plans every task"], a: 0,
+  traps: { 1: "signal", 2: "prompt", 3: "over" },
+  why: "The loop exits on text, but tool_use replies often contain text. Keywords are unreliable, a prompt line doesn't change your loop's logic, and a judge model is heavy for a one-line fix." });
+
+/* 1.4b */
+Q("1.4b", 3, { t: "reason", q: "stop_reason is `tool_use`. What should your code do next?", opts: ["Run the tool and send back a tool_result", "Show the reply to the user and stop", "Re-send the same request"], a: 0,
+  reasons: ["Claude is waiting for the tool's result to continue", "tool_use means Claude already ran the tool internally", "tool_use signals a temporary error"], ra: 0,
+  why: "Your code runs client tools. Claude pauses until you return the result." });
+Q("1.4b", 4, { t: "case", scenario: DEV,
+  setup: "Your code-review agent runs this loop:\n1. Send the messages to Claude.\n2. If the reply contains any text, print it and stop.\n3. Otherwise run the requested tools and go back to 1.\nTo save tokens, each request contains only the newest message.",
+  qs: [
+    { s: "1.4a", q: "Reviews often end right after \"Let me open the file.\" Root cause?", opts: ["Step 2 stops on text, but tool_use replies can include text", "The file tool is too slow", "max_tokens is too low", "Claude is refusing the review"], a: 0,
+      why: "Claude often writes a sentence before a tool call. Stopping on text skips the tool." },
+    { s: "1.2a", q: "When the loop does continue, Claude forgets which files it already opened. Why?", opts: ["Each request holds only the newest message", "Tool results expire after one turn", "Claude only remembers three turns", "Prompt caching is turned off"], a: 0,
+      why: "Earlier tool results never reach Claude because they aren't sent. The API is stateless." },
+    { s: "1.4b", q: "Which loop rule fixes the early stops?", opts: ["Continue while stop_reason is tool_use; stop on end_turn", "Continue until a reply has no text", "Always run five rounds", "Stop when a reply is longer than 50 words"], a: 0,
+      why: "The model signals when it's done through `stop_reason`. The other rules guess." }
+  ], why: "Case study: loop control and statelessness." });
+
+/* 1.4c */
+Q("1.4c", 3, { t: "sort", q: "After each stop_reason, does your code call Claude again or not?", buckets: ["Call again", "Don't call again"], items: [["tool_use (send the tool_result)", 0], ["pause_turn (send the content back)", 0], ["max_tokens (with a higher limit)", 0], ["end_turn", 1], ["stop_sequence (your custom stop string was hit)", 1]],
+  why: "tool_use, pause_turn and max_tokens all leave work unfinished. end_turn means Claude is done, and stop_sequence means it reached the stopping point you set." });
+Q("1.4c", 4, { t: "reason", q: "Some replies come back with stop_reason `refusal`. A teammate adds automatic retries with backoff. Good idea?", opts: ["No: handle the decline instead of retrying the same input", "Yes: refusals are transient", "Yes, as long as it stops after three retries"], a: 0,
+  reasons: ["A refusal is a normal 200 response, not a transient error, so backing off and re-sending the same request won't fix it", "Refusals arrive as 429 rate-limit errors, so backoff applies", "Backoff gives the model time to reconsider"], ra: 0,
+  why: "Backoff is for transient errors. Handle the decline in your code; today's docs also suggest reading `stop_details` and falling back to another Claude model." });
+
+/* 1.4d */
+Q("1.4d", 4, { t: "rank", q: "Rank these ways to end an agent loop from best to worst.", items: ["Stop on end_turn, with an iteration cap as a safety net", "Stop on end_turn, with no cap (a runaway task loops until someone notices)", "Always stop after exactly five iterations"],
+  why: "stop_reason should drive the loop, and a cap catches runaways. Without a cap you risk endless loops; a fixed count cuts tasks short or wastes calls." });
+Q("1.4d", 4, { t: "elim", scenario: DEV, q: "An agent loop sometimes runs forever on malformed tasks. What's the best fix?", opts: ["Keep stopping on end_turn and add an iteration cap as a safety net", "Replace the stop_reason check with a five-iteration limit", "Raise max_tokens so tasks finish in fewer turns", "Add a second agent that monitors the first"], a: 0,
+  traps: { 1: "signal", 2: "wrong", 3: "over" },
+  why: "A safety cap handles runaways while stop_reason still ends normal runs. A fixed count is an unreliable stop signal, max_tokens doesn't control turns, and a monitor agent is overkill." });
+
+/* 1.5a */
+Q("1.5a", 3, { t: "sort", q: "Is each limit set by max_tokens or by the context window?", buckets: ["max_tokens", "Context window"], items: [["How long Claude's reply can be", 0], ["A summary that stops with stop_reason max_tokens", 0], ["How much history and documents you can send", 1], ["Whether a 300-page manual fits in one request", 1]],
+  why: "max_tokens caps the reply. The context window limits everything in the request plus the reply." });
+Q("1.5a", 4, { t: "reason", scenario: DEV, q: "A teammate raised max_tokens to fit a huge document into a request, but the request is still too long. Why?", opts: ["Input size is limited by the context window, not max_tokens", "max_tokens must be raised even further", "Documents must go in the system prompt"], a: 0,
+  reasons: ["max_tokens only caps the reply Claude writes", "The input limit is max_tokens times four", "max_tokens covers input and output together"], ra: 0,
+  why: "Raising the output cap doesn't make room for input. Shorten or split the document." });
+
+/* 1.5b */
+Q("1.5b", 3, { t: "reason", scenario: EXT, q: "An extraction's JSON fails to parse. What do you check first?", opts: ["stop_reason", "The model name", "The length of the system prompt"], a: 0,
+  reasons: ["A max_tokens stop means the JSON was cut off partway", "Parse errors always come from model bugs", "stop_reason shows which tool ran"], ra: 0,
+  why: "Truncation is a common cause of broken JSON, and stop_reason tells you right away." });
+Q("1.5b", 4, { t: "elim", scenario: EXT, q: "Long invoices sometimes produce JSON that ends mid-object, with stop_reason `max_tokens`. What's the best fix?", opts: ["Detect max_tokens and retry with a higher limit", "Add \"always return valid JSON\" to the prompt", "Repair the JSON by closing the open brackets", "Send every request through the Batches API"], a: 0,
+  traps: { 1: "prompt", 2: "symptom", 3: "other" },
+  why: "The output ran out of room. A prompt line can't add room, patching brackets hides missing data, and batches change cost and timing, not length." });
+
+/* 1.5c */
+Q("1.5c", 3, { t: "sort", q: "Safe or unsafe ways to handle a max_tokens stop?", buckets: ["Safe", "Unsafe"], items: [["Retry with a higher max_tokens", 0], ["Ask Claude to continue from where it stopped", 0], ["Save the output as final", 1], ["Run the half-written tool call", 1]],
+  why: "Cut-off output is incomplete. Get the rest before you save or run anything." });
+Q("1.5c", 4, { t: "rank", scenario: EXT, q: "A save_invoice tool call was cut off by max_tokens. Rank these responses from best to worst.", items: ["Retry with a higher max_tokens, then run the complete call", "Skip the invoice and flag it for review", "Run the call with defaults for the missing fields"],
+  why: "Retrying gets complete data. Flagging is safe but leaves work undone. Defaults silently save wrong data." });
+Q("1.5c", 4, { t: "case", scenario: EXT,
+  setup: "An invoice pipeline makes one request per document. This week:\n• 3% of outputs fail to parse, all with stop_reason max_tokens.\n• Every request starts with the same 15-page extraction guide.\n• Results are only needed the next morning.",
+  qs: [
+    { s: "1.5c", q: "What should the pipeline do with the 3%?", opts: ["Detect max_tokens and retry with a higher limit", "Close the open brackets and keep the JSON", "Drop those invoices", "Add \"be complete\" to the prompt"], a: 0,
+      why: "They were cut off. More room fixes them; patching or dropping loses data." },
+    { s: "1.6a", q: "Which feature cuts the cost of re-sending the same guide?", opts: ["Prompt caching", "A bigger max_tokens", "Sending the guide in a separate request", "Removing the guide"], a: 0,
+      why: "Caching reuses the processing of an identical prefix. A separate request loses the guide, since the API keeps no memory." },
+    { s: "1.6c", q: "Results are only needed the next morning. What else cuts cost?", opts: ["The Message Batches API", "More parallel real-time requests", "Setting max_tokens to 50", "Sending documents in random order"], a: 0,
+      why: "Batches cost about 50% less; most finish within an hour and unfinished requests expire after 24 hours, which suits an overnight job." }
+  ], why: "Case study: truncation and cost tools." });
+
+/* 1.6a */
+Q("1.6a", 3, { t: "reason", scenario: SUP, q: "Which setup lets prompt caching help a support app?", opts: ["Keep the long policy document identical at the start of every request", "Put a timestamp at the very start of each request", "Shuffle the policy sections in each request"], a: 0,
+  reasons: ["Caching reuses a prefix only when it's exactly the same", "Caching works on matching text anywhere in the request", "Caching keys on meaning, so reworded text still matches"], ra: 0,
+  why: "Any change at the start breaks the match, so keep the repeated part identical and first." });
+Q("1.6a", 3, { t: "sort", q: "Will prompt caching help?", buckets: ["Helps", "Doesn't help"], items: [["The same long tools list and system prompt in every request", 0], ["A long document re-sent at the start of each turn", 0], ["Every request starts with a unique ID", 1], ["Each request contains a completely different document", 1]],
+  why: "Caching pays off when requests share an identical beginning." });
+
+/* 1.6b */
+Q("1.6b", 3, { t: "mc", q: "Select TWO things prompt caching does NOT do.", opts: ["Remember the conversation for you", "Change Claude's answers", "Cut the cost of a repeated prefix", "Cut the latency of a repeated prefix"], a: [0, 1],
+  why: "Caching affects cost and speed only. You still send the history, and the answers don't change." });
+Q("1.6b", 4, { t: "elim", scenario: SUP, q: "With caching on, a teammate stopped sending old turns \"because they're cached\", and now the agent forgets context. Best fix?", opts: ["Send the full conversation history with every request", "Make the cache last longer so turns stay remembered", "Raise max_tokens so more turns are kept", "Add \"remember previous turns\" to the system prompt"], a: 0,
+  traps: { 1: "wrong", 2: "wrong", 3: "prompt" },
+  why: "The cache doesn't store conversations, and max_tokens doesn't add memory. An instruction can't bring back turns that weren't sent." });
+
+/* 1.6c */
+Q("1.6c", 3, { t: "sort", q: "Message Batches API or real-time requests?", buckets: ["Batches API", "Real time"], items: [["Overnight report on 10,000 documents", 0], ["Weekly audit of support logs", 0], ["Pre-merge check developers wait on", 1], ["Live support chat reply", 1]],
+  why: "Batches can take up to 24 hours, so they only suit work nobody waits on." });
+Q("1.6c", 4, { t: "elim", scenario: CI, q: "The team runs a blocking pre-merge review and nightly reports. Your manager wants to move the pre-merge review to the Batches API for the 50% discount. Best response?", opts: ["Keep pre-merge real-time; move the nightly reports to batches", "Move it and poll every minute until results arrive", "Move it and add prompt caching to speed up batches", "Build an in-house scheduler to pack pre-merge requests into batches"], a: 0,
+  traps: { 1: "wrong", 2: "wrong", 3: "over" },
+  why: "Batches have no latency guarantee; polling doesn't make them faster, and neither does caching. A custom queue is over-built when you can match each workload to the right API." });
+
+/* Support case study */
+Q("1.3b", 4, { t: "case", scenario: SUP,
+  setup: "A support agent is set up like this:\n• Policy rules, including \"never refund over $500 without a manager\", are pasted into the first user message.\n• Each request contains only the customer's newest message.\n• Large tool results are added to the history untrimmed.",
+  qs: [
+    { s: "1.3a", q: "Where should the policy rules live?", opts: ["The top-level system parameter", "Appended to every user message", "Inside lookup_order's description", "A separate assistant message"], a: 0,
+      why: "Standing rules go in the system prompt, which applies to the whole conversation." },
+    { s: "1.3b", q: "After the rules move, about 1% of large refunds still go through without a manager. Best next step?", opts: ["A code check that blocks refunds over $500 and escalates", "Rewrite the rules in capital letters", "Move the rules to the end of the prompt", "Add more refund examples to the prompt"], a: 0,
+      why: "Prompts are probabilistic. A money rule that must always hold needs code." },
+    { s: "1.2a", q: "Customers have to repeat their order numbers. Root cause?", opts: ["Each request contains only the newest message", "Tool results are too large", "Refunds are being blocked", "max_tokens is too low"], a: 0,
+      why: "The API keeps no memory. If earlier turns aren't sent, Claude never sees the order number." }
+  ], why: "Case study: system prompt placement, enforcement and statelessness." });
+
 /* Checkpoints draw level 3–4 questions from the unit's pools, at least one per lesson. */
 const CHECKPOINTS = { 1: { title: "Checkpoint 1", pass: 0.8, size: 10 } };
 
@@ -633,7 +844,9 @@ const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1)
 const dayDiff = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
 const toast = msg => { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const QBY = {}; QB.forEach(q => { QBY[q.id] = q; });
+/* Case studies expand into linked sub-questions that share a setup. */
+const caseSubs = q => q.qs.map((x, k) => Object.assign({ t: "mc", s: x.s || q.s, l: q.l, scenario: q.scenario, setup: q.setup, id: `${q.id}#${k + 1}`, parent: q.id, part: k + 1, parts: q.qs.length }, x));
+const QBY = {}; QB.forEach(q => { QBY[q.id] = q; if (q.t === "case") caseSubs(q).forEach(x => { QBY[x.id] = x; }); });
 const lessonIds = u => Object.keys(LESSONS).filter(k => k.startsWith(u + "."));
 const unitOf = id => +String(id).split(".")[0];
 
@@ -652,6 +865,11 @@ const I = {
 
 I.target = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>';
 I.dumbbell = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>';
+I.route = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/></svg>';
+I.shield = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>';
+I.clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+I.bolt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>';
+I.case = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
 I.chart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>';
 
 /* ---------- mastery model ----------
@@ -665,11 +883,13 @@ function eff(s) {
   return over > 0 ? Math.max(0, r.m - Math.min(1.5, 0.12 * over)) : r.m;
 }
 const target = s => clamp(Math.floor(eff(s)) + 1, 1, 4);
-function record(q, ok) {
+function record(q, ok, retry) {
   const s = q.s, m0 = eff(s), r = S.sk[s] || (S.sk[s] = { m: 0, last: today(), ok: 0, bad: 0, owed: 0 });
   if (ok) {
     const gain = q.l > Math.floor(m0) ? 0.6 : q.l === Math.floor(m0) ? 0.3 : 0.12;
-    r.m = Math.min(4, m0 + gain); r.ok++; r.owed = Math.max(0, r.owed - 1);
+    r.m = Math.min(4, m0 + gain); r.ok++;
+    /* A retry in the same session doesn't clear a mistake; getting it right in a later session does. */
+    if (!retry) r.owed = Math.max(0, r.owed - 1);
     if (S.missedQ[q.id]) S.missedQ[q.id] = Math.max(0, S.missedQ[q.id] - 1);
   } else {
     r.m = Math.max(0, m0 - 0.6); r.bad++; r.owed = Math.min(3, r.owed + 1);
@@ -677,10 +897,11 @@ function record(q, ok) {
   }
   r.last = today();
   S.seen[q.id] = (S.seen[q.id] || 0) + 1;
+  if (q.parent) S.seen[q.parent] = (S.seen[q.parent] || 0) + 1;
 }
 /* Pick a question for a skill near a level: prefer exact level, unseen, not used this session, not recently missed. */
 function pick(s, lvl, used, opts = {}) {
-  const pool = QB.filter(q => q.s === s && !used.has(q.id) && (!opts.min || q.l >= opts.min));
+  const pool = QB.filter(q => (q.s === s || (q.t === "case" && q.qs.some(x => x.s === s))) && !used.has(q.id) && (!opts.min || q.l >= opts.min) && !(opts.noCase && q.t === "case"));
   if (!pool.length) return null;
   let best = null, bs = Infinity;
   for (const q of pool) {
@@ -711,13 +932,7 @@ function stopOpen(st) {
   const n = nextStop(); return !!n && n.id === st.id;
 }
 
-/* ---------- top bar ---------- */
-function homeBar() {
-  return `<div class="top"><div class="stat" style="color:var(--accent)" aria-label="Day streak">${I.flame}<span>${liveStreak()}</span></div>
-  <div class="stat" style="color:#d9a400" aria-label="Total XP">${I.star}<span>${S.xp} XP</span></div><div class="grow"></div>
-  <button class="iconbtn" id="progress" aria-label="Progress by skill">${I.chart}</button>
-  <button class="iconbtn" id="settings" aria-label="Settings and backup">${I.gear}</button></div>`;
-}
+/* ---------- streak ---------- */
 function bumpStreak() {
   const t = today(), st = S.streak;
   if (st.last === t) return false;
@@ -731,12 +946,31 @@ function bumpStreak() {
 }
 function liveStreak() { const st = S.streak; if (!st.last) return 0; const g = dayDiff(st.last, today()); return g <= 1 || (g === 2 && st.freezes > 0) ? st.n : 0; }
 
-/* ---------- home ---------- */
+/* ---------- tabs ---------- */
+let TAB = "path";
+const TABS = [["path", "Path", "route"], ["practice", "Practice", "target"], ["progress", "Progress", "chart"], ["backup", "Backup", "shield"]];
+function topBar(title) {
+  return `<div class="top"><div class="stat" style="color:var(--accent)" aria-label="Day streak">${I.flame}<span>${liveStreak()}</span></div>
+  <div class="stat" style="color:#d9a400" aria-label="Total XP">${I.star}<span>${S.xp} XP</span></div><div class="grow"></div><b class="toptitle">${esc(title)}</b></div>`;
+}
+function navBar() {
+  return `<nav class="tabbar" aria-label="Main">${TABS.map(([k, label, icon]) => `<button class="tab ${TAB === k ? "on" : ""}" data-tab="${k}" ${TAB === k ? 'aria-current="page"' : ""}>${I[icon]}<span>${label}</span></button>`).join("")}</nav>`;
+}
+function shell(title, body) {
+  app.innerHTML = topBar(title) + `<main class="withnav">${body}</main>` + navBar();
+  app.querySelectorAll(".tab").forEach(b => b.onclick = () => { TAB = b.dataset.tab; renderHome(); window.scrollTo(0, 0); });
+}
 function renderHome() {
+  if (TAB === "practice") return renderPractice();
+  if (TAB === "progress") return renderProgress();
+  if (TAB === "backup") return renderBackup();
+  return renderPath();
+}
+
+/* ---------- path tab ---------- */
+function renderPath() {
   const n = nextStop();
-  let h = homeBar() + `<main>`;
-  const studied = studiedSkills().length;
-  if (studied) h += `<button class="reviewcard" id="review">${I.redo}<span><b>Quick review</b><br><span class="muted small">${owedSkills().length ? `${owedSkills().length} skill${owedSkills().length > 1 ? "s" : ""} to shore up, plus spaced review` : "Spaced review of what you've learned"}</span></span></button>`;
+  let h = "";
   for (const u of UNITS) {
     if (!u.ready) continue;
     h += `<section class="unit"><div class="unithead"><b>Unit ${u.n}</b><span>${esc(u.title)}</span><small>${esc(u.blurb)}</small></div>`;
@@ -753,11 +987,8 @@ function renderHome() {
     });
     h += `</div></section>`;
   }
-  h += `<h2 style="margin-top:4px">Coming next</h2><p class="muted small" style="margin-top:0">These units unlock as they're written and once you pass the checkpoint before them.</p><div class="lockedlist">${UNITS.filter(u => !u.ready).map(u => `<div><span>${u.n}. ${esc(u.title)}</span><span>${u.lessons} lessons</span></div>`).join("")}</div></main>`;
-  app.innerHTML = h;
-  $("#settings").onclick = renderSettings;
-  $("#progress").onclick = renderProgress;
-  if ($("#review")) $("#review").onclick = () => startMix("quick");
+  h += `<h2 style="margin-top:4px">Coming next</h2><p class="muted small" style="margin-top:0">These units unlock as they're written and once you pass the checkpoint before them.</p><div class="lockedlist">${UNITS.filter(u => !u.ready).map(u => `<div><span>${u.n}. ${esc(u.title)}</span><span>${u.lessons} lessons</span></div>`).join("")}</div>`;
+  shell("Path", h);
   const map = Object.fromEntries(allStops().map(s => [s.id, s]));
   app.querySelectorAll(".stop:not([disabled])").forEach(b => b.onclick = () => openStop(map[b.dataset.id]));
   const nb = app.querySelector(".stop.next");
@@ -770,65 +1001,183 @@ function openStop(st) {
   else startCheckpoint(st);
 }
 
+/* ---------- practice tab ---------- */
+const passedCps = () => Object.values(S.cps).filter(c => c.passed).length;
+const MOCK_UNLOCK = 4;
+function scenarioList(studied) {
+  const set = new Set(studied), counts = {};
+  for (const q of QB) {
+    if (!q.scenario) continue;
+    const skills = q.t === "case" ? caseSubs(q).map(x => x.s) : [q.s];
+    if (!skills.some(s => set.has(s))) continue;
+    counts[q.scenario] = (counts[q.scenario] || 0) + (q.t === "case" ? q.qs.length : 1);
+  }
+  return counts;
+}
+function renderPractice() {
+  const studied = [...new Set(studiedSkills())];
+  if (!studied.length) { shell("Practice", `<div class="sect center"><h2>Finish your first lesson</h2><p class="muted">Practice draws on what you've studied. Complete lesson 1.1 on the Path to unlock it.</p></div>`); return; }
+  const owed = owedSkills().filter(s => studied.includes(s));
+  const scen = scenarioList(studied);
+  const pc = passedCps();
+  const card = (id, icon, title, sub, dis) => `<button class="pcard" id="${id}" ${dis ? "disabled" : ""}><span class="pic">${I[icon]}</span><span><b>${title}</b><span class="muted small">${sub}</span></span></button>`;
+  let h = card("smart", "redo", "Smart practice", `10 questions: skills you missed, skills due for review and older units`) +
+    card("mist", "x", "My mistakes", owed.length ? `${owed.length} skill${owed.length > 1 ? "s" : ""} to shore up, asked a different way` : "Nothing to fix right now", !owed.length) +
+    card("focus", "target", "Focus", "Choose a domain, unit, lesson or skill; weakest first") +
+    card("sprint", "clock", "Timed sprint", "10 exam-style questions in 20 minutes; feedback at the end") +
+    card("mock", "flag", "Mini mock", pc >= MOCK_UNLOCK ? "About 20 questions across your finished units, weighted like the exam" : `Unlocks after ${MOCK_UNLOCK} checkpoints (${pc} of ${MOCK_UNLOCK} passed)`, pc < MOCK_UNLOCK);
+  h += `<h2 style="margin:22px 0 4px">Scenario drills</h2><p class="muted small" style="margin-top:0">Exam-style questions from one of the exam's scenarios. More appear as you study new units.</p><div class="stack">${Object.keys(scen).length ? Object.entries(scen).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="opt scenbtn" data-s="${esc(k)}"><b>${esc(k)}</b><span class="muted small" style="float:right">${n} question${n > 1 ? "s" : ""}</span></button>`).join("") : `<p class="muted small">None yet.</p>`}</div>`;
+  shell("Practice", `<div class="stack">${h}</div>`);
+  $("#smart").onclick = () => startMix("quick");
+  if (owed.length) $("#mist").onclick = startMistakes;
+  $("#focus").onclick = renderFocus;
+  $("#sprint").onclick = () => startExam("sprint");
+  if (pc >= MOCK_UNLOCK) $("#mock").onclick = () => startExam("mock");
+  app.querySelectorAll(".scenbtn").forEach(b => b.onclick = () => startScenario(b.dataset.s));
+}
+function renderFocus() {
+  const studied = new Set(studiedSkills());
+  const pctOf = ss => ss.length ? Math.round(ss.reduce((a, s) => a + eff(s), 0) / (ss.length * 4) * 100) : 0;
+  const row = (key, label, ss) => { const ok = ss.filter(s => studied.has(s)); return `<button class="opt frow" data-k="${esc(key)}" ${ok.length ? "" : "disabled"}><span>${esc(label)}</span><span class="muted small">${ok.length ? `${pctOf(ok)}% mastery` : "Not studied yet"}</span></button>`; };
+  const ready = UNITS.filter(u => u.ready);
+  const groups = {};
+  let h = `<button class="linkback" id="back">← Practice</button><h2>Focus</h2><p class="muted small" style="margin-top:0">Pick what to practice. Weakest skills come first.</p>`;
+  h += `<h3 class="fh">Exam domain</h3><div class="stack">`;
+  for (const [d, [name]] of Object.entries(DOMAINS)) { const ss = Object.keys(SKILLS).filter(s => SKILLS[s].d === +d); groups["d" + d] = [name, ss]; h += row("d" + d, name, ss); }
+  h += `</div><h3 class="fh">Unit</h3><div class="stack">`;
+  for (const u of ready) { const ss = lessonIds(u.n).flatMap(l => LESSONS[l].skills); groups["u" + u.n] = [`Unit ${u.n}`, ss]; h += row("u" + u.n, `Unit ${u.n} · ${u.title}`, ss); }
+  h += `</div><h3 class="fh">Lesson and skill</h3>`;
+  for (const u of ready) for (const l of lessonIds(u.n)) {
+    groups["l" + l] = [`Lesson ${l}`, LESSONS[l].skills];
+    h += `<div class="stack" style="margin-bottom:12px">${row("l" + l, `${l} ${LESSONS[l].title} (all skills)`, LESSONS[l].skills)}`;
+    for (const s of LESSONS[l].skills) { groups["s" + s] = [SKILLS[s].name, [s]]; h += `<div style="padding-left:16px">${row("s" + s, SKILLS[s].name, [s])}</div>`; }
+    h += `</div>`;
+  }
+  shell("Practice", h);
+  $("#back").onclick = renderPractice;
+  app.querySelectorAll(".frow:not([disabled])").forEach(b => b.onclick = () => { const [label, ss] = groups[b.dataset.k]; startFocus(ss.filter(s => studied.has(s)), label); });
+}
+
 /* ---------- session builders ---------- */
-let R = null;
-const newSession = (mode, items, extra = {}) => Object.assign({ mode, items, pos: 0, hearts: Infinity, xp: 0, mistakes: 0, firstTry: {}, used: new Set(items.filter(i => i.q).map(i => i.q.id)), retry: [], skills: new Set(items.filter(i => i.q).map(i => i.q.s)) }, extra);
+let R = null, TIMER = null;
 const exItem = q => ({ type: "ex", q, e: q, eid: q.id });
+const expand = q => q.t === "case" ? caseSubs(q).map(exItem) : [exItem(q)];
+const newSession = (mode, items, extra = {}) => {
+  const ex = items.filter(i => i.q);
+  return Object.assign({ mode, items, pos: 0, hearts: Infinity, xp: 0, mistakes: 0, firstTry: {}, results: [],
+    used: new Set(ex.map(i => i.q.parent || i.q.id)), retry: [], skills: new Set(ex.map(i => i.q.s)), total: ex.length }, extra);
+};
+function fillPlan(skills, N) {
+  const order = skills.slice().sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5) * 0.6), plan = [];
+  let guard = 0;
+  while (plan.length < N && order.length && guard++ < 200) { const s = order[guard % order.length]; if (plan.filter(x => x === s).length < 2) plan.push(s); }
+  return plan;
+}
+function pickFor(plan, used, lvlFn, opts) {
+  const qs = [];
+  for (const s of plan) { const q = pick(s, lvlFn(s), used, opts); if (q) { used.add(q.id); qs.push(q); } }
+  return qs;
+}
+const capItems = (items, N) => { const out = []; for (const it of items) { if (out.length >= N) break; out.push(it); } return out; };
 
 function startLesson(id) {
   const L = LESSONS[id], used = new Set(), qs = [];
   for (const s of L.skills) {
     const t = target(s);
-    const a = pick(s, t, used); if (a) { used.add(a.id); qs.push(a); }
-    const b = pick(s, Math.min(4, t + 1), used); if (b) { used.add(b.id); qs.push(b); }
+    const a = pick(s, t, used, { noCase: true }); if (a) { used.add(a.id); qs.push(a); }
+    const b = pick(s, Math.min(4, t + 1), used, { noCase: true }); if (b) { used.add(b.id); qs.push(b); }
   }
   const closer = shuffle(L.skills).map(s => pick(s, 4, used, { min: 4 })).find(Boolean);
   qs.sort((x, y) => x.l - y.l || Math.random() - 0.5);
   if (closer) qs.push(closer);
-  const items = L.cards.map((c, i) => ({ type: "card", c, i, n: L.cards.length })).concat(qs.map(exItem));
-  R = newSession("lesson", items, { id, hearts: 3, total: qs.length });
+  const items = L.cards.map((c, i) => ({ type: "card", c, i, n: L.cards.length })).concat(qs.flatMap(expand));
+  R = newSession("lesson", items, { id, hearts: 3 });
   step();
 }
-/* Practice / quick review: ~40% owed (missed) skills, ~40% due, ~20% older units. */
+/* Practice stop / Smart practice: ~40% owed (missed) skills, ~20% older units, rest due by spaced review. */
 function startMix(mode, st) {
   const pool = [...new Set(st ? st.after.flatMap(l => LESSONS[l].skills).concat(studiedSkills()) : studiedSkills())];
   if (!pool.length) { renderHome(); return; }
-  const N = mode === "practice" ? 10 : 8, curUnit = st ? unitOf(st.after[0]) : Math.max(...pool.map(unitOf));
+  const N = 10, curUnit = st ? unitOf(st.after[0]) : Math.max(...pool.map(unitOf));
   const owed = shuffle(pool.filter(s => S.sk[s] && S.sk[s].owed > 0)).sort((a, b) => eff(a) - eff(b));
-  const due = pool.slice().sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5) * 0.6);
   const older = shuffle(pool.filter(s => unitOf(s) < curUnit));
   const plan = [];
   const take = (list, k) => { for (const s of list) { if (k <= 0) break; plan.push(s); k--; } };
   take(owed, Math.round(N * 0.4)); take(older, Math.round(N * 0.2));
-  let guard = 0;
-  while (plan.length < N && guard++ < 200) { const s = due[guard % due.length]; if (plan.filter(x => x === s).length < 2) plan.push(s); }
-  const used = new Set(), qs = [];
-  for (const s of plan) { const q = pick(s, target(s), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
-  R = newSession(mode, shuffle(qs).map(exItem), { stop: st, total: qs.length });
+  plan.push(...fillPlan(pool, N - plan.length));
+  const qs = pickFor(plan, new Set(), target, { avoidMissed: true });
+  R = newSession(mode, capItems(shuffle(qs).flatMap(expand), 12), { stop: st });
+  step();
+}
+function startMistakes() {
+  const owed = owedSkills().filter(s => studiedSkills().includes(s)).sort((a, b) => S.sk[b].owed - S.sk[a].owed || eff(a) - eff(b));
+  const plan = fillPlan(owed, Math.min(10, owed.length * 2));
+  const qs = pickFor(plan, new Set(), s => Math.max(1, target(s) - 1), { avoidMissed: true });
+  R = newSession("mistakes", capItems(shuffle(qs).flatMap(expand), 10));
+  step();
+}
+function startFocus(skills, label) {
+  const qs = pickFor(fillPlan(skills, 8), new Set(), target, { avoidMissed: true });
+  R = newSession("focus", capItems(qs.flatMap(expand), 10), { label });
+  step();
+}
+function startScenario(name) {
+  const studied = new Set(studiedSkills());
+  const pool = shuffle(QB.filter(q => q.scenario === name && (q.t === "case" ? caseSubs(q).some(x => studied.has(x.s)) : studied.has(q.s))))
+    .sort((a, b) => (S.seen[a.id] || 0) - (S.seen[b.id] || 0));
+  R = newSession("scenario", capItems(pool.flatMap(expand), 10), { label: name });
   step();
 }
 function startUnitReview(st) {
   const u = +st.id.slice(2), used = new Set(), qs = [];
   const lessons = lessonIds(u);
-  for (const l of lessons) { const s = LESSONS[l].skills.slice().sort((a, b) => eff(a) - eff(b))[0]; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
+  for (const l of lessons) { const s = LESSONS[l].skills.slice().sort((a, b) => eff(a) - eff(b))[0]; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true, noCase: true }); if (q) { used.add(q.id); qs.push(q); } }
   const rest = lessons.flatMap(l => LESSONS[l].skills).sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5));
-  for (const s of rest) { if (qs.length >= 12) break; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true }); if (q) { used.add(q.id); qs.push(q); } }
-  R = newSession("review", shuffle(qs).map(exItem), { stop: st, total: qs.length });
+  for (const s of rest) { if (qs.length >= 12) break; const q = pick(s, Math.max(3, target(s)), used, { avoidMissed: true, noCase: true }); if (q) { used.add(q.id); qs.push(q); } }
+  R = newSession("review", shuffle(qs).flatMap(expand), { stop: st });
   step();
 }
 function startCheckpoint(st) {
   const u = st.u, used = new Set(), qs = [];
-  for (const l of shuffle(lessonIds(u))) { for (const s of shuffle(LESSONS[l].skills)) { const q = pick(s, 4, used, { min: 3 }); if (q) { used.add(q.id); qs.push(q); break; } } }
+  for (const l of shuffle(lessonIds(u))) { for (const s of shuffle(LESSONS[l].skills)) { const q = pick(s, 4, used, { min: 3, noCase: true }); if (q) { used.add(q.id); qs.push(q); break; } } }
   const skills = shuffle(lessonIds(u).flatMap(l => LESSONS[l].skills));
-  for (const s of skills) { if (qs.length >= 10) break; if (qs.some(q => q.s === s)) continue; const q = pick(s, 4, used, { min: 3 }); if (q) { used.add(q.id); qs.push(q); } }
-  R = newSession("cp", shuffle(qs).map(exItem), { stop: st, u, total: qs.length, correct: 0 });
+  for (const s of skills) { if (qs.length >= 10) break; if (qs.some(q => q.s === s)) continue; const q = pick(s, 4, used, { min: 3, noCase: true }); if (q) { used.add(q.id); qs.push(q); } }
+  R = newSession("cp", shuffle(qs).flatMap(expand), { stop: st, u, correct: 0 });
   step();
+}
+/* Exam-condition sessions: no feedback or hearts until the end, against a clock. */
+function startExam(kind) {
+  const N = kind === "mock" ? 20 : 10, minutes = N * 2;
+  let skills = [...new Set(studiedSkills())];
+  if (kind === "mock") {
+    const done = UNITS.filter(u => S.cps[u.n] && S.cps[u.n].passed).map(u => u.n);
+    skills = skills.filter(s => done.includes(unitOf(s)));
+  }
+  const byDom = {};
+  skills.forEach(s => (byDom[SKILLS[s].d] = byDom[SKILLS[s].d] || []).push(s));
+  const plan = [];
+  if (kind === "mock") {
+    const wsum = Object.keys(byDom).reduce((a, d) => a + DOMAINS[d][1], 0);
+    for (const [d, ss] of Object.entries(byDom)) plan.push(...fillPlan(ss, Math.max(1, Math.round(N * DOMAINS[d][1] / wsum))));
+  } else plan.push(...fillPlan(skills, N));
+  const used = new Set();
+  const qs = pickFor(shuffle(plan), used, () => 4, { min: 3, noCase: kind !== "mock" });
+  const items = capItems(qs.flatMap(expand), N);
+  R = newSession(kind, items, { exam: true, deadline: Date.now() + minutes * 60000, minutes });
+  TIMER = setInterval(tick, 1000);
+  step();
+}
+function tick() {
+  if (!R || !R.exam) { clearInterval(TIMER); TIMER = null; return; }
+  const left = Math.max(0, R.deadline - Date.now()), el = $("#timer");
+  if (el) el.textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
+  if (left <= 0) { clearInterval(TIMER); TIMER = null; R.timeUp = true; finish(); }
 }
 
 function sessionBar() {
   const pct = Math.min(100, Math.round(R.pos / R.items.length * 100));
-  const hearts = R.hearts === Infinity ? "" : `<div class="hearts" aria-label="${R.hearts} hearts left">${[0, 1, 2].map(i => `<span style="color:${i < R.hearts ? "var(--bad)" : "var(--lock)"}">${I.heart}</span>`).join("")}</div>`;
-  return `<div class="top"><button class="iconbtn" id="quit" aria-label="Quit">${I.x}</button><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>${hearts}</div>`;
+  const right = R.exam ? `<div class="timer">${I.clock}<span id="timer"></span></div>` : R.hearts === Infinity ? "" : `<div class="hearts" aria-label="${R.hearts} hearts left">${[0, 1, 2].map(i => `<span style="color:${i < R.hearts ? "var(--bad)" : "var(--lock)"}">${I.heart}</span>`).join("")}</div>`;
+  return `<div class="top"><button class="iconbtn" id="quit" aria-label="Quit">${I.x}</button><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>${right}</div>`;
 }
 function step() {
   if (R.pos >= R.items.length) {
@@ -837,8 +1186,9 @@ function step() {
   }
   const it = R.items[R.pos];
   it.type === "card" ? showCard(it) : showEx(it);
+  if (R.exam) tick();
 }
-function wireQuit() { $("#quit").onclick = () => { R = null; save(); renderHome(); }; }
+function wireQuit() { $("#quit").onclick = () => { if (TIMER) { clearInterval(TIMER); TIMER = null; } R = null; save(); renderHome(); }; }
 function showCard(it) {
   const c = it.c;
   app.innerHTML = sessionBar() + `<main><div class="label">Concept ${it.i + 1} of ${it.n}</div><div class="card"><h2>${esc(c.h)}</h2>${c.b.split("\n").map(p => `<p>${md(p)}</p>`).join("")}${c.code ? `<pre><code>${esc(c.code)}</code></pre>` : ""}</div></main><div class="foot"><button class="btn" id="go">Continue</button></div>`;
@@ -847,51 +1197,94 @@ function showCard(it) {
 }
 
 /* ---------- exercise renderers ---------- */
-const TYPE_LABEL = { mc: "Pick the answer", tf: "True or trap?", match: "Match the pairs", order: "Put in order", blank: "Fill the blanks", bug: "Spot the bug", design: "Pick the better design" };
+const TYPE_LABEL = { mc: "Pick the answer", tf: "True or trap?", match: "Match the pairs", order: "Put in order", blank: "Fill the blanks", bug: "Spot the bug", design: "Pick the better design",
+  rank: "Rank the fixes", reason: "Answer and reason", fix: "Fix it", sort: "Sort into buckets", elim: "Eliminate the distractors" };
+const NUMW = ["", "ONE", "TWO", "THREE", "FOUR"];
+const TRAPS = { prompt: "Relies on the prompt being followed", over: "Over-engineered for the problem", signal: "Uses an unreliable signal", wrong: "Misunderstands how the API works", other: "Solves a different problem", scope: "Right idea, wrong place", symptom: "Patches the symptom, not the cause" };
+const pickN = e => Array.isArray(e.a) ? e.a.length : 1;
+function codeLine(l, i) { return `<button class="opt codeopt" data-i="${i}">${esc(l)}</button>`; }
 function showEx(it) {
-  const e = it.e;
-  const label = e.scenario ? "Scenario question" : e.multi ? "Select TWO" : TYPE_LABEL[e.t];
-  let body = `<main data-qid="${esc(e.id || "")}"><div class="label">${label} <span class="lvtag">${LEVEL_NAMES[e.l] || ""}</span></div>${e.scenario ? `<div class="scen">${esc(e.scenario)}</div>` : ""}`;
-  const st = { sel: null };
+  const e = it.e, n = e.t === "mc" ? pickN(e) : 1;
+  const label = e.parent ? `Case study · part ${e.part} of ${e.parts}` : e.t === "mc" && n > 1 ? `Select ${NUMW[n]}` : e.scenario && e.t === "mc" ? "Scenario question" : TYPE_LABEL[e.t];
+  let body = `<main data-qid="${esc(e.id || "")}"><div class="label">${label} <span class="lvtag">${LEVEL_NAMES[e.l] || ""}</span></div>${e.scenario ? `<div class="scen">${esc(e.scenario)}</div>` : ""}${e.setup ? `<div class="setup">${md(e.setup)}</div>` : ""}`;
+  const st = { sel: null, stage: 1 };
   it.st = st;
-  if (e.t === "mc") {
-    body += `<h2>${md(e.q)}</h2>${e.multi ? `<p class="muted small" style="margin-top:-2px">Select two answers.</p>` : ""}<div class="stack" id="opts">${shuffle(e.opts.map((o, i) => i)).map(i => `<button class="opt" data-i="${i}">${md(e.opts[i])}</button>`).join("")}</div>`;
+  if (e.t === "mc" || e.t === "reason" || e.t === "elim") {
+    body += `<h2>${md(e.q)}</h2>${n > 1 ? `<p class="muted small" style="margin-top:-2px">Select ${NUMW[n].toLowerCase()} answers.</p>` : ""}<div class="stack" id="opts">${shuffle(e.opts.map((o, i) => i)).map(i => `<button class="opt" data-i="${i}">${md(e.opts[i])}</button>`).join("")}</div><div id="stage2"></div>`;
   } else if (e.t === "tf") {
     body += `<div class="claim">${md(e.claim)}</div><div class="tfrow" id="opts"><button class="opt" data-i="1">True</button><button class="opt" data-i="0">Trap</button></div>`;
   } else if (e.t === "design") {
     body += `<h2>${md(e.q)}</h2><div class="designs" id="opts">${shuffle(["A", "B"]).map((k, pos) => `<button class="opt" data-i="${k}"><b>${"AB"[pos]}. ${md(e[k].h)}</b>${md(e[k].b)}</button>`).join("")}</div>`;
-  } else if (e.t === "bug") {
-    body += `<h2>${md(e.q)}</h2><div class="stack" id="opts" style="gap:6px">${e.lines.map((l, i) => `<button class="opt codeopt" data-i="${i}">${esc(l)}</button>`).join("")}</div>`;
+  } else if (e.t === "bug" || e.t === "fix") {
+    body += `<h2>${md(e.q)}</h2><div class="stack" id="opts" style="gap:6px">${e.lines.map(codeLine).join("")}</div><div id="stage2"></div>`;
   } else if (e.t === "match") {
     st.left = shuffle(e.pairs.map((p, i) => i)); st.right = shuffle(e.pairs.map((p, i) => i)); st.done = new Set(); st.l = null; st.r = null; st.err = false;
     body += `<h2>${md(e.q)}</h2><div class="matchgrid"><div class="col">${st.left.map(i => `<button class="chip" data-side="l" data-i="${i}">${md(e.pairs[i][0])}</button>`).join("")}</div><div class="col">${st.right.map(i => `<button class="chip" data-side="r" data-i="${i}">${md(e.pairs[i][1])}</button>`).join("")}</div></div>`;
-  } else if (e.t === "order") {
-    st.pool = shuffleNot(e.steps.map((s, i) => i)); st.picked = [];
-    body += `<h2>${md(e.q)}</h2><p class="muted small" style="margin-top:-2px">Tap the steps in order. Tap a placed step to remove it.</p><div class="slots" id="slots"></div><div class="pool" id="pool"></div>`;
+  } else if (e.t === "order" || e.t === "rank") {
+    const list = e.t === "rank" ? e.items : e.steps;
+    st.list = list; st.pool = shuffleNot(list.map((s, i) => i)); st.picked = [];
+    body += `<h2>${md(e.q)}</h2><p class="muted small" style="margin-top:-2px">${e.t === "rank" ? "Tap from most effective to least effective." : "Tap the steps in order."} Tap a placed item to remove it.</p><div class="slots" id="slots"></div><div class="pool" id="pool"></div>`;
   } else if (e.t === "blank") {
     st.fill = e.answers.map(() => null); st.bank = shuffle(e.bank.map((w, i) => i));
     body += `<h2>${md(e.q)}</h2><div class="sentence" id="sentence"></div><div class="bank" id="bank"></div>`;
+  } else if (e.t === "sort") {
+    st.assign = e.items.map(() => null); st.order = shuffle(e.items.map((x, i) => i));
+    body += `<h2>${md(e.q)}</h2><div class="stack" id="sortlist">${st.order.map(i => `<div class="sortrow"><div class="sorttext">${md(e.items[i][0])}</div><div class="sortbtns">${e.buckets.map((b, k) => `<button class="chip sb" data-i="${i}" data-k="${k}">${md(b)}</button>`).join("")}</div></div>`).join("")}</div>`;
   }
-  body += `</main><div class="foot" id="foot"><button class="btn" id="check" disabled>Check</button></div>`;
+  body += `</main><div class="foot" id="foot"><button class="btn" id="check" disabled>${R.exam ? "Next" : "Check"}</button></div>`;
   app.innerHTML = sessionBar() + body;
   wireQuit();
   const check = $("#check");
   const ready = v => { check.disabled = !v; };
+  const mark = (btns, rightVal, selVals) => { if (R.exam) return; btns.forEach(b => { const v = b.dataset.i; if (rightVal.includes(v)) b.classList.add("right"); else if (selVals.includes(v)) b.classList.add("wrong"); }); };
+
   if (["mc", "tf", "design", "bug"].includes(e.t)) {
     const btns = [...app.querySelectorAll("#opts .opt")];
     st.multi = new Set();
     btns.forEach(b => b.onclick = () => {
-      if (e.multi) { const i = +b.dataset.i; st.multi.has(i) ? st.multi.delete(i) : st.multi.size < 2 && st.multi.add(i); btns.forEach(x => x.classList.toggle("sel", st.multi.has(+x.dataset.i))); ready(st.multi.size === 2); }
+      if (n > 1) { const i = +b.dataset.i; st.multi.has(i) ? st.multi.delete(i) : st.multi.size < n && st.multi.add(i); btns.forEach(x => x.classList.toggle("sel", st.multi.has(+x.dataset.i))); ready(st.multi.size === n); }
       else { st.sel = b.dataset.i; btns.forEach(x => x.classList.toggle("sel", x === b)); ready(true); }
     });
     check.onclick = () => {
       let ok, ans = "";
       btns.forEach(b => b.disabled = true);
-      if (e.t === "mc" && e.multi) { ok = e.a.length === st.multi.size && e.a.every(i => st.multi.has(i)); btns.forEach(b => { const i = +b.dataset.i; if (e.a.includes(i)) b.classList.add("right"); else if (st.multi.has(i)) b.classList.add("wrong"); }); }
-      else if (e.t === "mc" || e.t === "bug") { ok = +st.sel === e.a; btns.forEach(b => { if (+b.dataset.i === e.a) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); }
-      else if (e.t === "tf") { const want = e.a ? "1" : "0"; ok = st.sel === want; btns.forEach(b => { if (b.dataset.i === want) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); ans = ok ? "" : `Answer: ${e.a ? "True" : "Trap"}`; }
-      else if (e.t === "design") { ok = st.sel === e.a; btns.forEach(b => { if (b.dataset.i === e.a) b.classList.add("right"); else if (b.dataset.i === st.sel) b.classList.add("wrong"); }); }
+      if (e.t === "mc" && n > 1) { ok = e.a.every(i => st.multi.has(i)); mark(btns, e.a.map(String), [...st.multi].map(String)); }
+      else if (e.t === "mc" || e.t === "bug") { ok = +st.sel === e.a; mark(btns, [String(e.a)], [st.sel]); }
+      else if (e.t === "tf") { const want = e.a ? "1" : "0"; ok = st.sel === want; mark(btns, [want], [st.sel]); ans = ok ? "" : `Answer: ${e.a ? "True" : "Trap"}`; }
+      else if (e.t === "design") { ok = st.sel === e.a; mark(btns, [e.a], [st.sel]); }
       grade(it, ok, ans);
+    };
+  } else if (e.t === "reason" || e.t === "fix" || e.t === "elim") {
+    /* Two-stage items: the first choice must be right before the second stage opens. */
+    const btns = [...app.querySelectorAll("#opts .opt")];
+    btns.forEach(b => b.onclick = () => { if (st.stage !== 1) return; st.sel = b.dataset.i; btns.forEach(x => x.classList.toggle("sel", x === b)); ready(true); });
+    check.onclick = () => {
+      if (st.stage === 1) {
+        btns.forEach(b => b.disabled = true);
+        const first = e.t === "fix" ? e.a : e.a;
+        if (+st.sel !== first) { mark(btns, [String(first)], [st.sel]); return grade(it, false, e.t === "fix" ? `The faulty line is line ${e.a + 1}.` : ""); }
+        if (!R.exam) btns.forEach(b => { if (b.dataset.i === st.sel) b.classList.add("right"); });
+        st.stage = 2; ready(false); check.textContent = R.exam ? "Next" : "Check";
+        const s2 = $("#stage2");
+        if (e.t === "reason" || e.t === "fix") {
+          const opts = e.t === "reason" ? e.reasons : e.fixes, key = e.t === "reason" ? e.ra : e.fa;
+          s2.innerHTML = `<h3 class="s2h">${e.t === "reason" ? md(e.rq || "Why is that the right answer?") : "Pick the correct replacement for that line."}</h3><div class="stack" id="opts2">${shuffle(opts.map((o, i) => i)).map(i => `<button class="opt ${e.t === "fix" ? "codeopt" : ""}" data-i="${i}">${e.t === "fix" ? esc(opts[i]) : md(opts[i])}</button>`).join("")}</div>`;
+          const b2 = [...s2.querySelectorAll(".opt")];
+          b2.forEach(b => b.onclick = () => { st.sel2 = b.dataset.i; b2.forEach(x => x.classList.toggle("sel", x === b)); ready(true); });
+          check.onclick = () => { b2.forEach(b => b.disabled = true); const ok = +st.sel2 === key; mark(b2, [String(key)], [st.sel2]); grade(it, ok, ""); };
+        } else {
+          const wrongs = e.opts.map((o, i) => i).filter(i => i !== e.a);
+          st.tr = {};
+          s2.innerHTML = `<h3 class="s2h">Now say why each other option fails.</h3>${wrongs.map(i => `<div class="elimrow"><div class="elimopt">${md(e.opts[i])}</div><select class="trapsel" data-i="${i}" aria-label="Why this option fails"><option value="">Choose why it fails…</option>${Object.entries(TRAPS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>`).join("")}`;
+          s2.querySelectorAll(".trapsel").forEach(sel => sel.onchange = () => { st.tr[sel.dataset.i] = sel.value; ready(wrongs.every(i => st.tr[i])); });
+          check.onclick = () => {
+            const bad = wrongs.filter(i => st.tr[i] !== e.traps[i]);
+            s2.querySelectorAll(".trapsel").forEach(sel => { sel.disabled = true; if (!R.exam) sel.classList.add(bad.includes(+sel.dataset.i) ? "wrong" : "right"); });
+            grade(it, bad.length === 0, bad.length ? ["Why each fails:"].concat(wrongs.map(i => `${e.opts[i]} → ${TRAPS[e.traps[i]]}`)) : "");
+          };
+        }
+        s2.scrollIntoView({ block: "nearest" });
+      }
     };
   } else if (e.t === "match") {
     app.querySelectorAll(".chip").forEach(b => b.onclick = () => {
@@ -912,16 +1305,16 @@ function showEx(it) {
       }
     });
     check.onclick = () => grade(it, !st.err, st.err ? "You mismatched at least one pair." : "");
-  } else if (e.t === "order") {
+  } else if (e.t === "order" || e.t === "rank") {
     const draw = () => {
-      $("#slots").innerHTML = st.picked.length ? st.picked.map((i, k) => `<button class="chip" data-k="${k}"><span class="num">${k + 1}</span><span>${md(e.steps[i])}</span></button>`).join("") : `<span class="muted small" style="padding:8px">Your order appears here</span>`;
-      $("#pool").innerHTML = st.pool.filter(i => !st.picked.includes(i)).map(i => `<button class="chip" data-i="${i}"><span>${md(e.steps[i])}</span></button>`).join("");
+      $("#slots").innerHTML = st.picked.length ? st.picked.map((i, k) => `<button class="chip" data-k="${k}"><span class="num">${k + 1}</span><span>${md(st.list[i])}</span></button>`).join("") : `<span class="muted small" style="padding:8px">Your ${e.t === "rank" ? "ranking" : "order"} appears here</span>`;
+      $("#pool").innerHTML = st.pool.filter(i => !st.picked.includes(i)).map(i => `<button class="chip" data-i="${i}"><span>${md(st.list[i])}</span></button>`).join("");
       app.querySelectorAll("#pool .chip").forEach(b => b.onclick = () => { st.picked.push(+b.dataset.i); draw(); });
       app.querySelectorAll("#slots .chip").forEach(b => b.onclick = () => { st.picked.splice(+b.dataset.k, 1); draw(); });
-      ready(st.picked.length === e.steps.length);
+      ready(st.picked.length === st.list.length);
     };
     draw();
-    check.onclick = () => { const ok = st.picked.every((v, k) => v === k); app.querySelectorAll("#slots .chip,#pool .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : ["Correct order:"].concat(e.steps.map((s, k) => `${k + 1}. ${s}`))); };
+    check.onclick = () => { const ok = st.picked.every((v, k) => v === k); app.querySelectorAll("#slots .chip,#pool .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : [e.t === "rank" ? "Best to worst:" : "Correct order:"].concat(st.list.map((s, k) => `${k + 1}. ${s}`))); };
   } else if (e.t === "blank") {
     const parts = e.text.split("___");
     const draw = () => {
@@ -933,15 +1326,27 @@ function showEx(it) {
     };
     draw();
     check.onclick = () => { const ok = st.fill.every((v, k) => e.bank[v] === e.answers[k]); app.querySelectorAll(".blank,#bank .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : "Answer: " + e.answers.join(" · ")); };
+  } else if (e.t === "sort") {
+    app.querySelectorAll(".sb").forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; st.assign[i] = +b.dataset.k;
+      app.querySelectorAll(`.sb[data-i="${i}"]`).forEach(x => x.classList.toggle("sel", x === b));
+      ready(!st.assign.includes(null));
+    });
+    check.onclick = () => {
+      const bad = e.items.map((x, i) => i).filter(i => st.assign[i] !== e.items[i][1]);
+      app.querySelectorAll(".sb").forEach(b => { b.disabled = true; if (!R.exam && b.classList.contains("sel")) b.classList.add(bad.includes(+b.dataset.i) ? "no" : "ok"); });
+      grade(it, bad.length === 0, bad.length ? ["Correct buckets:"].concat(e.items.map(([t, k]) => `${t} → ${e.buckets[k]}`)) : "");
+    };
   }
 }
 
-
 /* ---------- grading & feedback ---------- */
 function grade(it, ok, ans) {
-  const first = !(it.eid in R.firstTry);
+  /* Only a question's first appearance counts toward accuracy; a retry earns half XP. */
+  const first = !it.retry && !(it.eid in R.firstTry);
   if (first) R.firstTry[it.eid] = ok;
-  record(it.q, ok);
+  record(it.q, ok, !!it.retry);
+  if (R.exam) { R.results.push({ q: it.q, ok }); R.pos++; return step(); }
   if (ok) {
     R.xp += first ? 10 : 5;
     if (R.mode === "cp" && first) R.correct++;
@@ -950,9 +1355,8 @@ function grade(it, ok, ans) {
     if (R.hearts !== Infinity) R.hearts--;
     if (R.mode !== "cp") {
       /* Come back to the same skill later, asked a different way when the pool allows. */
-      const v = pick(it.q.s, Math.max(1, it.q.l - 1), R.used, { avoidMissed: true }) || pick(it.q.s, it.q.l, R.used) || it.q;
-      R.used.add(v.id);
-      R.retry.push(exItem(v));
+      const v = pick(it.q.s, Math.max(1, it.q.l - 1), R.used, { avoidMissed: true, noCase: true }) || pick(it.q.s, it.q.l, R.used, { noCase: true }) || (it.q.parent ? null : it.q);
+      if (v) { R.used.add(v.id); R.retry.push(...expand(v).map(x => Object.assign(x, { retry: true }))); }
     }
   }
   save();
@@ -974,12 +1378,23 @@ const bar5 = m => `<span class="lv" aria-label="${LEVEL_NAMES[Math.floor(m)]}">$
 function skillRows(skills) {
   return `<div class="skills">${skills.map(s => { const m = eff(s); return `<div class="skrow"><span>${esc(SKILLS[s].name)}</span>${bar5(m)}<span class="lvname">${LEVEL_NAMES[Math.floor(m)]}</span></div>`; }).join("")}</div>`;
 }
+const MODE_TITLE = { practice: "Practice complete", review: "Unit review complete", quick: "Smart practice complete", mistakes: "Mistakes practice complete", focus: "Focus practice complete", scenario: "Scenario drill complete" };
 function finish() {
   const r = R;
+  if (TIMER) { clearInterval(TIMER); TIMER = null; }
   const firstOk = Object.values(r.firstTry).filter(Boolean).length;
   const acc = r.total ? Math.round(firstOk / r.total * 100) : 0;
-  let title, sub, extra = "", passedNow = true;
-  if (r.mode === "lesson") {
+  let title, sub, extra = "";
+  if (r.exam) {
+    const right = r.results.filter(x => x.ok).length;
+    r.xp = right * 10;
+    const dom = {};
+    r.results.forEach(x => { const d = SKILLS[x.q.s].d; (dom[d] = dom[d] || [0, 0])[1]++; if (x.ok) dom[d][0]++; });
+    title = r.timeUp ? "Time's up" : r.mode === "mock" ? "Mini mock complete" : "Sprint complete";
+    sub = `${right} of ${r.total} correct${r.results.length < r.total ? ` · ${r.total - r.results.length} unanswered` : ""}`;
+    extra = `${r.mode === "mock" ? `<div class="sect" style="text-align:left"><h2>By domain</h2>${Object.entries(dom).map(([d, [a, b]]) => `<div class="skrow"><span>${esc(DOMAINS[d][0])}</span><span></span><span class="lvname">${a}/${b}</span></div>`).join("")}</div>` : ""}
+      <div style="text-align:left"><h2 style="font-size:17px">Review your answers</h2>${r.results.map((x, k) => `<details class="rev ${x.ok ? "ok" : "no"}"><summary>${x.ok ? "✓" : "✗"} ${k + 1}. ${md(x.q.q || x.q.claim || "")}</summary><p>${md(x.q.why)}</p></details>`).join("")}</div>`;
+  } else if (r.mode === "lesson") {
     const L = LESSONS[r.id], perfect = r.mistakes === 0;
     if (perfect) r.xp += 20;
     const prev = S.done[r.id];
@@ -988,17 +1403,16 @@ function finish() {
     sub = esc(L.title);
     extra = `<div class="note" style="text-align:left"><b>Takeaway.</b> ${md(L.takeaway)}</div>${L.note ? `<div class="note" style="text-align:left"><b>In today's docs.</b> ${md(L.note)}</div>` : ""}<h2 style="text-align:left;margin-top:18px;font-size:17px">Your skills</h2>${skillRows(L.skills)}<div class="srcs" style="text-align:left">Read more: ${L.src.map(k => SRC[k][1] ? `<a href="${SRC[k][1]}">${esc(SRC[k][0])}</a>` : esc(SRC[k][0])).join(" · ")}</div>`;
   } else if (r.mode === "cp") {
-    const C = CHECKPOINTS[r.u], score = r.total ? r.correct / r.total : 0;
-    passedNow = score >= C.pass;
+    const C = CHECKPOINTS[r.u], score = r.total ? r.correct / r.total : 0, passedNow = score >= C.pass;
     const prev = S.cps[r.u];
     S.cps[r.u] = { best: Math.max(Math.round(score * 100), prev ? prev.best : 0), passed: passedNow || !!(prev && prev.passed) };
     title = passedNow ? "Checkpoint passed" : "Not yet: 80% needed";
     sub = `${r.correct} of ${r.total} correct`;
-    extra = passedNow ? `<p class="muted">Unit ${r.u + 1} unlocks here once it's written. Keep your skills fresh with Quick review.</p>` : `<p class="muted">Practice the skills below, then try again. Retries use different questions.</p>${skillRows([...r.skills])}`;
+    extra = passedNow ? `<p class="muted">Unit ${r.u + 1} unlocks here once it's written. Keep your skills fresh in the Practice tab.</p>` : `<p class="muted">Practice the skills below, then try again. Retries use different questions.</p>${skillRows([...r.skills])}`;
   } else {
     if (r.stop) S.done[r.stop.id] = { best: acc };
-    title = r.mode === "practice" ? "Practice complete" : r.mode === "review" ? "Unit review complete" : "Review complete";
-    sub = "Skills you practiced";
+    title = MODE_TITLE[r.mode] || "Practice complete";
+    sub = r.label ? esc(r.label) : "Skills you practiced";
     extra = skillRows([...r.skills].sort());
   }
   S.xp += r.xp;
@@ -1014,27 +1428,27 @@ function finish() {
   if ($("#again")) $("#again").onclick = () => startCheckpoint(allStops().find(s => s.id === `CP${r.u}`));
 }
 
-/* ---------- progress ---------- */
+/* ---------- progress tab ---------- */
 function renderProgress() {
   const ready = UNITS.filter(u => u.ready);
   const skills = ready.flatMap(u => lessonIds(u.n).flatMap(l => LESSONS[l].skills));
   const dom = {};
   skills.forEach(s => { const d = SKILLS[s].d; (dom[d] = dom[d] || []).push(eff(s)); });
   const totalM = skills.reduce((a, s) => a + eff(s), 0) / (skills.length * 4);
-  let h = `<div class="top"><button class="iconbtn" id="back" aria-label="Back">${I.x}</button><div class="grow"><b>Your mastery</b></div></div><main>
-  <div class="sect"><h2>Exam domains</h2><p class="muted small" style="margin-top:0">Average mastery of the skills taught so far, next to each domain's exam weight. Domains with no skills yet show as not started.</p>
+  const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length;
+  let h = `<div class="kpis" style="margin-top:0"><div><b>${S.xp}</b><span>total XP</span></div><div><b>${lessonsDone}</b><span>lessons done</span></div><div><b>${liveStreak()}</b><span>day streak</span></div></div>
+  <div class="sect"><h2>Exam domains</h2><p class="muted small" style="margin-top:0">Average mastery of the skills taught so far, next to each domain's exam weight.</p>
   <div class="doms">${Object.entries(DOMAINS).map(([d, [name, w]]) => { const v = dom[d]; const pct = v ? Math.round(v.reduce((a, b) => a + b, 0) / (v.length * 4) * 100) : null; return `<div class="dom"><div class="domtop"><span>${esc(name)}</span><span class="muted">${w}% of exam</span></div><div class="dbar"><i style="width:${pct || 0}%"></i></div><div class="small muted">${pct === null ? "Not started" : `${pct}% mastery · ${v.length} skill${v.length > 1 ? "s" : ""}`}</div></div>`; }).join("")}</div></div>
-  <p class="small muted">Overall: ${Math.round(totalM * 100)}% across ${skills.length} skills. Levels: Recognize → Apply → Judge → Exam-ready. Skills fade if you skip practice past their interval.</p>`;
+  <p class="small muted">Overall: ${Math.round(totalM * 100)}% across ${skills.length} skills. Levels: Recognize → Apply → Judge → Exam-ready. Skills fade if you skip practice past their interval. Streak freezes: ${S.streak.freezes} (one per 7-day streak, up to 2).</p>`;
   for (const u of ready) {
     h += `<div class="sect"><h2>Unit ${u.n} · ${esc(u.title)}</h2>`;
     for (const l of lessonIds(u.n)) h += `<div class="small" style="font-weight:700;margin:12px 0 4px">${l} ${esc(LESSONS[l].title)}</div>${skillRows(LESSONS[l].skills)}`;
     h += `</div>`;
   }
-  app.innerHTML = h + `</main>`;
-  $("#back").onclick = renderHome;
+  shell("Progress", h);
 }
 
-/* ---------- settings / backup ---------- */
+/* ---------- backup tab ---------- */
 const encode = () => "CCARF1." + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
 function decode(code) {
   const c = code.trim();
@@ -1043,27 +1457,22 @@ function decode(code) {
   if (typeof o !== "object" || typeof o.xp !== "number" || !o.done) throw new Error("The code is damaged.");
   return migrate(o);
 }
-function renderSettings() {
-  const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length;
-  app.innerHTML = `<div class="top"><button class="iconbtn" id="back" aria-label="Back">${I.x}</button><div class="grow"><b>Progress and backup</b></div></div><main>
-  <div class="kpis"><div><b>${S.xp}</b><span>total XP</span></div><div><b>${lessonsDone}</b><span>lessons done</span></div><div><b>${liveStreak()}</b><span>day streak</span></div></div>
-  <div class="sect"><h2>Back up your progress</h2><p class="muted small">${CLOUD ? "Progress syncs to your Claude account automatically." : "Progress is saved on this device, even offline."} Copy this code somewhere safe to restore it later or on another phone.</p><textarea id="code" readonly aria-label="Backup code"></textarea><div style="margin-top:10px"><button class="btn" id="copy">Copy backup code</button></div></div>
+function renderBackup() {
+  shell("Backup", `<div class="sect"><h2>Back up your progress</h2><p class="muted small">${CLOUD ? "Progress syncs to your Claude account automatically." : "Progress is saved on this device, even offline."} Copy this code somewhere safe to restore it later or on another phone.</p><textarea id="code" readonly aria-label="Backup code"></textarea><div style="margin-top:10px"><button class="btn" id="copy">Copy backup code</button></div></div>
   <div class="sect"><h2>Restore from a code</h2><p class="muted small">This replaces the progress on this device.</p><textarea id="incode" aria-label="Paste backup code" placeholder="Paste a CCARF1. code"></textarea><div id="restorebox" style="margin-top:10px"><button class="btn ghost" id="restore">Restore</button></div></div>
-  <div class="sect"><h2>Start over</h2><div id="resetbox"><button class="btn ghost" id="reset">Reset all progress</button></div></div>
-  <p class="muted small">Streak freezes: ${S.streak.freezes} (earn one every 7-day streak, up to 2).</p></main>`;
+  <div class="sect"><h2>Start over</h2><div id="resetbox"><button class="btn ghost" id="reset">Reset all progress</button></div></div>`);
   $("#code").value = encode();
-  $("#back").onclick = renderHome;
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText($("#code").value); toast("Backup code copied"); } catch (e) { $("#code").select(); toast("Select the code and copy it"); } };
   $("#restore").onclick = () => {
     let o; try { o = decode($("#incode").value); } catch (e) { toast(e.message); return; }
     $("#restorebox").innerHTML = `<p class="small"><b>Replace current progress with this backup (${o.xp} XP, ${Object.keys(o.done).filter(k => LESSONS[k]).length} lessons)?</b></p><div class="row"><button class="btn" id="yes">Replace</button><button class="btn ghost" id="no">Cancel</button></div>`;
-    $("#yes").onclick = () => { S = o; save(); toast("Progress restored"); renderHome(); };
-    $("#no").onclick = renderSettings;
+    $("#yes").onclick = () => { S = o; save(); toast("Progress restored"); TAB = "path"; renderHome(); };
+    $("#no").onclick = renderBackup;
   };
   $("#reset").onclick = () => {
     $("#resetbox").innerHTML = `<p class="small"><b>Erase all progress on this device?</b> Copy your backup code first if you might want it.</p><div class="row"><button class="btn bad" id="yes">Erase</button><button class="btn ghost" id="no">Cancel</button></div>`;
-    $("#yes").onclick = () => { S = blank(); save(); toast("Progress reset"); renderHome(); };
-    $("#no").onclick = renderSettings;
+    $("#yes").onclick = () => { S = blank(); save(); toast("Progress reset"); TAB = "path"; renderHome(); };
+    $("#no").onclick = renderBackup;
   };
 }
 
