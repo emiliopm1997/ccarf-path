@@ -212,6 +212,14 @@ details.rev p{margin:8px 0 0}
 .fcell.sample{display:inline-block;min-height:0;width:18px;height:18px;vertical-align:middle;margin:0 4px 0 10px}
 .fflag{color:var(--muted)}.fflag.on{color:var(--warn,#e8a317)}
 .fscore{font-size:56px;font-weight:800;line-height:1.1;margin:4px 0}
+.jblk{text-align:left;white-space:pre;font-size:13px;line-height:1.5;font-weight:400;margin:8px 0;max-width:100%}
+.opt .jblk{margin:2px 0;background:transparent;padding:0}
+h2 .jblk{font-size:13.5px}
+.sentence.codesent{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:2;white-space:pre-wrap;background:var(--code);border-radius:12px;padding:10px 12px;overflow-x:auto}
+.codesent .blank{font-family:inherit;font-size:13.5px;min-width:64px;min-height:0;padding:1px 6px;line-height:1.4;vertical-align:baseline}
+.askov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.asksheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom))}
+.asksheet h2{margin:0 0 6px}.asksheet p{margin:0 0 16px}
 </style>
 </head>
 <body>
@@ -14008,6 +14016,346 @@ MQ("S6", "6.5b", { q: "Extraction schemas live in `schemas/` folders across seve
   xp: { right: "A `.claude/rules/` file with `paths` frontmatter loads only when Claude reads or edits a matching file. One glob covers schema files in every package, and the file is committed so the whole team shares it.",
     opts: { 0: "Per-package files duplicate the conventions and load for any file in the package, not just schemas.", 1: "Root `CLAUDE.md` loads in every session, spending context on schema rules during unrelated work.", 3: "User-level files aren't shared through the repo, so teammates drift and new members get nothing." } } });
 
+/* Reason-step rewrites: every reason is plausible; the right one is complete, the others are true but incomplete.
+   RZ(id, {reasons, ra, xp}) — xp: {i: note} for each reason except ra. Loaded after all other content. */
+const RZ = (id, o) => {
+  const q = QIX[id];
+  if (!q || q.t !== "reason") throw new Error("RZ: not a reason item " + id);
+  if (!Array.isArray(o.reasons) || o.reasons.length !== 3 || !(o.ra >= 0 && o.ra < 3)) throw new Error("RZ: bad reasons " + id);
+  for (let i = 0; i < 3; i++) if (i !== o.ra && !(o.xp && o.xp[i])) throw new Error("RZ: missing xp note " + id + " " + i);
+  q.reasons = o.reasons; q.ra = o.ra;
+  XPL[id] = Object.assign({}, XPL[id], { reasons: o.xp });
+};
+/* The one lower-level reason item becomes a plain question. */
+if (QIX["3.3c-3"]) { QIX["3.3c-3"].t = "mc"; delete QIX["3.3c-3"].reasons; delete QIX["3.3c-3"].ra; }
+
+RZ("1.1b-7", { reasons: [
+  "Instructions in `system` apply to every turn without the user repeating them each time",
+  "`messages` holds only user and assistant turns; instructions get their own field",
+  "An assistant turn holding instructions reads as Claude's own words"
+], ra: 1, xp: {
+  0: "True, `system` instructions persist across turns, but that doesn't explain why a system-role entry in `messages` won't work; the deciding factor is that `messages` only takes user and assistant turns.",
+  2: "True, instructions placed in an assistant turn look like something Claude said, but that only rules out one alternative; the deciding factor is that standing instructions belong in the dedicated `system` field."
+} });
+
+RZ("1.1d-8", { reasons: [
+  "`max_tokens` is only a ceiling, so it overstates most requests",
+  "Characters per token vary by language and content type, so dividing by four drifts",
+  "`usage` reports the tokens actually billed, including cache reads and writes"
+], ra: 2, xp: {
+  0: "True, `max_tokens` is just a cap, but that only rules out one option; the deciding factor is that `usage` reports what was really processed and generated.",
+  1: "True, character-based estimates are rough, but that only rules out one option; the deciding factor is that `usage` gives the exact counts, cache reads and writes included."
+} });
+
+RZ("1.2a-8", { reasons: [
+  "The Messages API is stateless, so each request must carry the full history",
+  "Re-sending earlier turns also lets prompt caching reuse the shared conversation prefix",
+  "The standard Messages API has no conversation ID parameter"
+], ra: 0, xp: {
+  1: "True, a repeated history prefix can be cached, but that's a cost benefit, not why the turns must be sent; the deciding factor is that the API keeps no memory between requests.",
+  2: "True, there's no conversation ID to reference, but that's a symptom; the deciding factor is that the API is stateless, so everything Claude should know must be in the request."
+} });
+
+RZ("1.2c-8", { reasons: [
+  "Fewer irrelevant fields also help Claude focus on what matters",
+  "Tool results stay in history and are re-sent, so trimming saves on every turn",
+  "Batch pricing cuts cost by half but adds delays a live support chat can't accept"
+], ra: 1, xp: {
+  0: "True, less noise can help Claude focus, but that's a side benefit; the deciding factor is that tool results are re-sent every turn, so trimming once cuts every later request.",
+  2: "True, batches are asynchronous and unsuited to live chat, but that only rules out one option; the deciding factor is that trimmed results stay smaller on every later turn."
+} });
+
+RZ("1.3c-6", { reasons: [
+  "Deleting `search_web` would break queries that genuinely need it",
+  "Tool descriptions are the main signal Claude uses when picking between similar tools",
+  "The prompt's wording echoes `analyze_content`, pulling Claude toward it"
+], ra: 2, xp: {
+  0: "True, removing a needed tool causes new failures, but that only rules out one option; the deciding factor is that the prompt's wording is what steers Claude to the wrong tool.",
+  1: "True, descriptions drive tool choice, but here the system prompt's echo overrides them; the deciding factor is removing that accidental keyword association."
+} });
+
+RZ("1.4b-8", { reasons: [
+  "Your code runs client tools; Claude waits for the `tool_result` to continue",
+  "The `tool_result` must reference the `id` of the matching `tool_use` block in the reply",
+  "The reply may also hold text before the `tool_use` block"
+], ra: 0, xp: {
+  1: "True, the result must carry the matching `tool_use_id`, but that's a detail of how to reply; the deciding factor is that Claude can't continue until your code runs the tool and returns its result.",
+  2: "True, a reply can include text alongside the tool call, but that doesn't mean the turn is over; Claude is paused waiting for your code to run the tool."
+} });
+
+RZ("1.4c-10", { reasons: [
+  "Retry limits cap cost but don't change what the model returns",
+  "A refusal is a deliberate decline, not a transient error, so re-sending repeats it",
+  "Exponential backoff is designed for transient errors such as 429 rate limits and 529 overloads"
+], ra: 1, xp: {
+  0: "True, a retry cap limits waste, but it still retries something that won't change; the deciding factor is that a refusal is a deliberate decline, not a transient error.",
+  2: "True, backoff targets transient errors, but that alone doesn't say refusals aren't one; the deciding factor is that a refusal arrives as a normal response and repeats on retry."
+} });
+
+RZ("1.5a-8", { reasons: [
+  "The context window has to fit input and output tokens together",
+  "Moving a document into the system prompt doesn't change how many tokens it uses",
+  "`max_tokens` caps only the reply, so raising it adds no room for input"
+], ra: 2, xp: {
+  0: "True, input and output share the context window, but that doesn't explain why raising `max_tokens` failed; the deciding factor is that it only caps the reply.",
+  1: "True, the system prompt counts toward the same limit, but that only rules out one option; the deciding factor is that `max_tokens` doesn't govern input at all."
+} });
+
+RZ("1.5b-7", { reasons: [
+  "A `max_tokens` stop means the output was cut off, leaving partial JSON",
+  "`stop_reason` comes with every response, so checking it costs nothing",
+  "Parse failures can also come from extra prose or code fences around the JSON"
+], ra: 0, xp: {
+  1: "True, it's free to check, but cheapness isn't why it comes first; the deciding factor is that it reveals truncation, a common cause of broken JSON.",
+  2: "True, stray text can break parsing too, but that doesn't explain why to check `stop_reason` first; the deciding factor is that it immediately shows whether the output was cut off."
+} });
+
+RZ("1.6a-6", { reasons: [
+  "Cached reads cost a fraction of normal input tokens",
+  "Caching matches an exact prefix, so the repeated part must be identical and first",
+  "A cached prefix expires after a few minutes without use unless a longer TTL is set"
+], ra: 1, xp: {
+  0: "True, cache hits are cheaper, but that's why caching is worth it, not which setup enables it; the deciding factor is that only an identical prefix matches.",
+  2: "True, cache entries have a short lifetime, but that doesn't decide the setup; the deciding factor is that any change at the start, like a timestamp or shuffle, breaks the match."
+} });
+
+RZ("2.1b-5", { reasons: [
+  "Few-shot examples can help but add tokens to every request",
+  "Merging both into one tool reduces choices but blurs what each lookup is meant to do",
+  "Claude picks tools by description, and these give it no way to tell them apart"
+], ra: 2, xp: {
+  0: "True, examples cost tokens on every call, but that's not the main issue; the deciding factor is that the vague descriptions are the root cause, and fixing them is the cheap first step.",
+  1: "True, a catch-all tool loses clarity, but that only rules out one option; the deciding factor is that the descriptions are what Claude uses to choose."
+} });
+
+RZ("2.2c-4", { reasons: [
+  "Each `tool_result` must answer a `tool_use` in the assistant turn just before it",
+  "Claude's reply may include explanatory text that also belongs in the conversation transcript",
+  "`messages` has no system role, only user and assistant turns"
+], ra: 0, xp: {
+  1: "True, any text Claude wrote should stay in the history, but that's secondary; the deciding factor is that the results must follow the turn containing the `tool_use` blocks they answer.",
+  2: "True, `messages` takes only user and assistant roles, but that only rules out one option; the deciding factor is that each result must follow its matching `tool_use` turn."
+} });
+
+RZ("2.3b-4", { reasons: [
+  "Plain descriptions are easier for Claude to act on than stack traces",
+  "Category and retryability tell Claude whether to retry, fix input or escalate",
+  "HTTP status codes rarely carry business reasons, like a refund window having closed"
+], ra: 1, xp: {
+  0: "True, a readable description beats a stack trace, but a description alone is incomplete; the deciding factor is knowing the category and whether retrying could work.",
+  2: "True, status codes miss business-level detail, but that only rules out one option; the deciding factor is giving Claude what it needs to choose a recovery."
+} });
+
+RZ("2.5c-3", { reasons: [
+  "Few-shot examples improve consistency but still allow occasional skips",
+  "Prompt placement affects attention, yet even top-placed rules get skipped",
+  "Code enforces the order every time; prompt methods only make it likelier"
+], ra: 2, xp: {
+  0: "True, examples help but stay probabilistic, which only explains why one option falls short; the deciding factor is that a code check guarantees the sequence.",
+  1: "True, placement helps but doesn't guarantee compliance, which only explains why one option falls short; the deciding factor is that code enforces the prerequisite deterministically."
+} });
+
+RZ("2.6c-4", { reasons: [
+  "Every `tool_use` needs a result, and an error tells Claude the email wasn't sent",
+  "`is_error: true` marks the result's content as describing a failure",
+  "A false success could lead Claude to promise the customer a receipt that never arrives"
+], ra: 0, xp: {
+  1: "True, that's what the flag does, but it doesn't explain why a result must be sent at all; the deciding factor is that every `tool_use` needs a matching result.",
+  2: "True, a fake success would mislead the customer, but that only rules out one option; the deciding factor is that every call needs a result that honestly says it didn't run."
+} });
+
+RZ("2.7b-3", { reasons: [
+  "System prompt instructions raise the odds of a tool call but don't guarantee one",
+  "`auto` permits text-only replies; `any` or a forced tool requires a call",
+  "The reply is a complete paragraph, so truncation isn't the cause"
+], ra: 1, xp: {
+  0: "True, a prompt rule only nudges, which explains why one option falls short; the deciding factor is that `auto` allows text replies and `any` removes that path.",
+  2: "True, a finished paragraph isn't a truncation symptom, which rules out one option; the deciding factor is that `auto` lets Claude choose text over a tool call."
+} });
+
+RZ("2.8c-3", { reasons: [
+  "Prefill can steer toward JSON but doesn't enforce any schema",
+  "One tool per type lets Claude choose the schema that fits the document",
+  "`any` forces a tool call, and Claude picks whichever extraction schema fits"
+], ra: 2, xp: {
+  0: "True, prefill only nudges the format, which explains why one option falls short; the deciding factor is that `any` guarantees a structured tool call.",
+  1: "True, separate tools handle the unknown type, but tools alone don't force a call; the deciding factor is pairing them with `any` so a structured call is guaranteed."
+} });
+
+RZ("3.1b-3", { reasons: [
+  "Knowing the purpose lets Claude make related choices the rule never spelled out",
+  "Explaining why a rule exists generally improves how consistently Claude follows it",
+  "Phone readers benefit from short lines and few nested lists"
+], ra: 0, xp: {
+  1: "True, motivated rules are followed better, but that's not what changes here; the deciding factor is that the purpose lets Claude handle cases the rule doesn't cover.",
+  2: "True, those choices suit phones, but they're examples of the effect, not the reason; the deciding factor is that knowing the purpose lets Claude make such choices itself."
+} });
+
+RZ("3.2c-3", { reasons: [
+  "Clear explanations help developers judge a finding quickly",
+  "Grouping dismissals by `detected_pattern` reveals which category gets ignored",
+  "Self-reported confidence is poorly calibrated, so it can't isolate a noisy category"
+], ra: 1, xp: {
+  0: "True, clarity helps developers, but it doesn't tell you which category is noisy; the deciding factor is being able to group dismissals by what triggered them.",
+  2: "True, model confidence is unreliable, which rules out one option; the deciding factor is that `detected_pattern` lets you trace dismissals to a category."
+} });
+
+RZ("3.4b-4", { reasons: [
+  "Claude reads one-line invoices fine when examples include them",
+  "Tags help Claude separate examples from instructions",
+  "Claude copies every regularity in the examples, including a fixed line-item count"
+], ra: 2, xp: {
+  0: "True, Claude can handle single-line invoices, which rules out one option; the deciding factor is that the examples taught it a two-item pattern.",
+  1: "True, tags clarify structure, but missing tags don't cause invented items; the deciding factor is that the examples all shared one line-item count."
+} });
+
+RZ("3.5b-3", { reasons: [
+  "Paired examples teach the boundary, so harmful empty catches still get flagged",
+  "Concrete criteria beat vague confidence wording for precision",
+  "A blanket skip rule would silence the false positives, but real swallowed errors too"
+], ra: 0, xp: {
+  1: "True, explicit criteria outperform confidence thresholds, which rules out one option; the deciding factor is that contrast examples show exactly where the line falls.",
+  2: "True, skipping all empty catches hides real bugs, which rules out one option; the deciding factor is that contrast examples cut noise while keeping the real catches."
+} });
+
+RZ("3.6a-5", { reasons: [
+  "Each step's output can be checked before the next one runs",
+  "Sequential calls take longer than one, in return for simpler, more accurate steps",
+  "Chained steps can still use tools, so capability isn't traded"
+], ra: 1, xp: {
+  0: "True, checkpoints between steps are a benefit of chaining, but they don't name the cost; the deciding factor is that multiple calls add latency.",
+  2: "True, chains keep tool access, which rules out one option; the deciding factor is that more sequential calls take more time."
+} });
+
+RZ("3.7b-3", { reasons: [
+  "Stop sequences are useful for ending output at a known marker",
+  "The matched stop sequence isn't included in the returned text",
+  "It only ends generation at a string and never checks the structure before it"
+], ra: 2, xp: {
+  0: "True, that's their purpose, but it doesn't address completeness; the deciding factor is that nothing checks whether the text before the stop is valid JSON.",
+  1: "True, the stop string is omitted from the output, but that's a side detail; the deciding factor is that a stop sequence never validates structure."
+} });
+
+RZ("2.3c-6", { reasons: [
+  "The coordinator can retry, reroute or note the gap only if it knows the search failed",
+  "Partial results can still add useful evidence to the final report",
+  "A few retries first are reasonable for transient network errors"
+], ra: 0, xp: {
+  1: "True, partial results have value, but they're a bonus; the deciding factor is that the coordinator must know the search failed to recover.",
+  2: "True, local retries can help, but a generic status afterward still hides what was tried; the deciding factor is giving the coordinator enough context to recover."
+} });
+
+RZ("2.8b-6", { reasons: [
+  "With `auto`, Claude can write text before calling a tool",
+  "With `any` or a forced tool, the API starts the reply with the `tool_use` block",
+  "Forced tool choice applies to a single request, not to the whole conversation that follows"
+], ra: 1, xp: {
+  0: "True, `auto` allows text first, but that describes the alternative; the deciding factor is that forced choice makes the reply begin with the tool call.",
+  2: "True, `tool_choice` is set per request, which rules out one option; the deciding factor is that a forced reply begins directly with the `tool_use` block."
+} });
+
+RZ("3.1a-6", { reasons: [
+  "Short prompts work well when they state what's needed",
+  "Showing an example of the desired format makes outputs much more consistent",
+  "Claude has no record of past requests, so it must guess the format"
+], ra: 2, xp: {
+  0: "True, brevity isn't the problem, which rules out one option; the deciding factor is that \"last time\" refers to context Claude can't see.",
+  1: "True, an example would help, but that's the fix, not the cause; the deciding factor is that each request is independent, so Claude guesses."
+} });
+
+RZ("3.3c-6", { reasons: [
+  "Tags also keep Claude's reasoning visibly separate from the final answer itself",
+  "Tags give your code a fixed marker to extract the answer from",
+  "Tags don't validate content, so the answer still needs checking"
+], ra: 1, xp: {
+  0: "True, tags separate sections, but that separation matters because code can then locate the answer; the deciding factor is easy extraction.",
+  2: "True, tags offer no correctness check, which rules out one option; the deciding factor is that they give code a reliable marker to parse."
+} });
+
+RZ("3.4c-6", { reasons: ["Near-identical examples teach their surface quirks as strongly as the rule", "Thirty examples add many input tokens to every single request", "Examples work best when they also cover the edge cases you actually care about"], ra: 0, xp: { 1: "True, thirty examples do cost tokens, but cost isn't the main problem; the deciding factor is that near-identical examples teach their accidental shared features as if they were the rule.", 2: "True, good examples cover edge cases, but that describes what to add, not why thirty look-alikes hurt; they make Claude overfit to their surface features." } });
+RZ("3.6c-6", { reasons: ["A separate call can use a prompt written to focus only on the review criteria", "The reviewer lacks the writer's reasoning, so it can't just ratify its own choices", "Separate review calls can run in parallel across many changed files in a CI pipeline"], ra: 1, xp: { 0: "True, a fresh call can have a focused prompt, but you could also state criteria in the same conversation; the deciding factor is that the fresh call doesn't carry the writer's reasoning.", 2: "True, separate calls can run in parallel, but that's a throughput benefit; the review is better because the reviewer doesn't inherit the writer's reasoning and accept its own decisions." } });
+RZ("4.1a-5", { reasons: ["A tool lets you name, type and describe each field you want extracted from the text", "Prompt-only JSON can come wrapped in prose or code fences", "The schema constrains the call, so arguments arrive parsed in the defined shape"], ra: 2, xp: { 0: "True, tool fields can be named and described, but a prompt can describe fields too; the deciding factor is that the schema shapes the call so the arguments come back parsed.", 1: "True, prompt-only JSON can carry extra text, but that's one symptom; the full reason is that the schema shapes the call, so syntax and structure errors go away." } });
+RZ("4.3c-4", { reasons: ["It removes the demand behind the invention and gives gaps an honest value", "Null values are easy for downstream code to detect and route to a human for review", "A regex catches badly formatted numbers, not plausible invented ones"], ra: 0, xp: { 1: "True, nulls are easy to detect downstream, but that's a side benefit; the fix works because it removes the \"complete every field\" pressure that caused the invention.", 2: "True, a regex can't spot a well-formed fake number, but that only explains why another option fails; the deciding factor is removing the demand that forces Claude to fill gaps." } });
+RZ("4.4b-4", { reasons: ["Strict mode makes output match the schema, so parse failures become rare", "Strict mode enforces shape only; wrong values and broken rules still pass", "Rules like line items adding up to the total can't be written in JSON Schema"], ra: 1, xp: { 0: "True, strict mode makes parsing reliable, but that only covers syntax; the deciding point is that wrong values and broken rules still pass, so value checks must stay.", 2: "True, cross-field rules like sums aren't expressible in JSON Schema, but that's only part of it; strict mode also can't tell whether a value matches the source, so all value checks stay." } });
+RZ("4.6c-4", { reasons: ["Code can compute the true sum of extracted line items without the model", "The field gives reviewers one more value to show beside the printed total", "A mismatch with the printed total flags a misread line item or total"], ra: 2, xp: { 0: "True, code can sum the items, but that doesn't say why Claude's own sum is useful; it's useful because a mismatch reveals inconsistent reading.", 1: "True, reviewers can see it, but display isn't the point; the value is that a mismatch with the printed total flags a misread item or total." } });
+RZ("4.8b-4", { reasons: ["Each request is processed and billed on its own, so errors stay contained", "Failed requests can be resubmitted on their own by `custom_id`", "The batch still ends normally and reports how many requests succeeded or errored"], ra: 0, xp: { 1: "True, you can resubmit only the failures, but that's a consequence; the reason is that each request is independent, so the 970 successes are untouched.", 2: "True, the batch ends and counts errors, but that doesn't show the other results are valid and billed normally; independence of each request does." } });
+RZ("4.9a-3", { reasons: ["A varied sample gives a better estimate of the total batch cost", "The sample must mirror the full workload, or untested formats fail in the full run", "Refining the prompt on a small sample first saves money on reruns of the full batch"], ra: 1, xp: { 0: "True, a varied sample estimates cost better, but that's secondary; the deciding factor is that the first 50 may share one layout and hide failures in the others.", 2: "True, sampling first saves reruns, but that applies to the first 50 files too; only a varied sample exposes problems one layout hides." } });
+RZ("5.1b-3", { reasons: ["A host application can connect to several MCP servers at once and use all their tools", "Each server exposes its own tools, resources and prompts to the host", "The host creates one client per server, each with a single dedicated connection"], ra: 2, xp: { 0: "True, a host can use several servers, but it does so through several clients; that's exactly why one client doesn't manage them all.", 1: "True, each server exposes its own capabilities, but that doesn't settle the claim; what does is the one-client-per-server connection model." } });
+RZ("5.4c-3", { reasons: ["Claude picks tools by description, and this one gives no reason to beat `Grep`", "Removing `Grep` would also cut off useful plain-text searches", "A fuller description can also state the tool's inputs, scope and return format"], ra: 0, xp: { 1: "True, removing `Grep` has a cost, but that only argues against another option; the first fix is the description, because that's how Claude chooses tools.", 2: "True, a description can document inputs and outputs, but that alone won't change routing; it must say when the tool beats `Grep`." } });
+RZ("5.5a-3", { reasons: ["The prefix keeps two tools both named `search` from colliding", "It separates the names, but same-purpose tools still compete for each request", "Claude Code offers tools from every connected server at the same time"], ra: 1, xp: { 0: "True, the prefix prevents a name collision, but that's the part it fixes; it's only partial because the tools' purposes still overlap.", 2: "True, all servers' tools are available together, which is why overlap matters, but it doesn't explain why the prefix only partly helps." } });
+RZ("5.6c-2", { reasons: ["A narrower tool has a simpler schema that Claude fills in more easily", "`load_document` can return text that's already extracted from the file", "Its power matches the role, so the subagent can't wander to arbitrary URLs"], ra: 2, xp: { 0: "True, a narrow tool can be simpler to call, but that's a side benefit; the point is preventing calls outside the subagent's role.", 1: "True, a purpose-built loader can return clean text, but that's convenience; the deciding factor is that a generic fetcher invites out-of-role browsing." } });
+RZ("5.7b-3", { reasons: ["Actions like `refund_order` need the exact ID that only the result supplies", "Readable names help Claude reason about results and explain them to users", "Unneeded opaque IDs take up context without helping Claude reason"], ra: 0, xp: { 1: "True, readable names help reasoning, which is why IDs shouldn't replace them, but it doesn't say when to keep an ID; keep it when a later call needs it.", 2: "True, unused IDs waste context, which is why not to always include them, but it doesn't say when one belongs; it belongs when a later call needs it." } });
+RZ("5.9b-3", { reasons: ["The coordinator still needs to hear about errors a subagent can't resolve", "Transient failures often clear on a local retry, so only unresolved ones go up", "Escalating every timeout would clutter the coordinator's context"], ra: 1, xp: { 0: "True, unresolved errors must still go up, but that's only half the rule; the deciding part is that transient ones are retried locally first.", 2: "True, escalating everything clutters the coordinator, but that's a side effect; the reason is that transient errors usually clear on a nearby retry." } });
+RZ("4.7a-5", { reasons: ["Most batches finish in under an hour", "Requests left unfinished at the deadline expire and aren't billed", "The only window promised is 24 hours, and 3 hours is well inside it"], ra: 2, xp: { 0: "True, most finish within an hour, but that's typical behavior, not a promise; what matters is the 24-hour window, which 3 hours is well within.", 1: "True, unfinished requests expire unbilled, but that happens only after 24 hours; the point is that 3 hours is inside that window." } });
+RZ("4.8a-5", { reasons: ["Results may come back in a different order, so only `custom_id` links them", "Each result line carries the same `custom_id` you set on its original request", "Results are delivered as a JSONL file with one result per line"], ra: 0, xp: { 1: "True, each result carries its `custom_id`, which is how you join, but it doesn't say why line numbers fail; they fail because results come back in any order.", 2: "True, results are JSONL with one per line, but that's the format; line positions are unreliable because order isn't preserved." } });
+RZ("5.3c-5", { reasons: ["Annotations are hints describing a tool's behavior; the spec says they aren't enforcement", "From an untrusted server, the hint is an unverified claim; verify real behavior", "Idempotency keys let a payment API safely ignore duplicate charges"], ra: 1, xp: { 0: "True, annotations are descriptive hints, but that misses the deciding factor: from a third-party server they're untrusted, so behavior must be verified before auto-retrying payments.", 2: "True, idempotency keys are one way to make retries safe, but that's a remedy; the reason the hint isn't enough is that it's an untrusted claim." } });
+RZ("5.7a-5", { reasons: ["Large tool results raise the input tokens billed on every later turn of the conversation", "Trimmed results are also easier for humans to read in logs", "Ignored fields still sit in context, where their tokens can bury what matters"], ra: 2, xp: { 0: "True, extra fields raise cost on later turns, but that's secondary; the deciding factor is that they stay in context and can bury what matters.", 1: "True, trimmed results are easier to read, but that's a human convenience; trimming matters because ignoring fields doesn't remove them from context." } });
+RZ("6.1a-5", { reasons: ["It calls a tool, reads the result and chooses the next step, like any API agent", "Claude Code ships with built-in tools such as `Read`, `Edit`, `Grep` and `Bash` ready to use", "Claude Code can edit many files within a single session"], ra: 0, xp: { 1: "True, it has built-in tools, but that's the only real difference; the reason to disagree is that the loop itself is the same.", 2: "True, it edits many files, which refutes one claim, but it doesn't show the loop matches the one you'd build on the API." } });
+RZ("6.2b-3", { reasons: ["Subfolder CLAUDE.md files load when Claude reads files in that folder", "All loaded files are concatenated into context; none replaces another", "Claude resolves conflicting instructions itself, using judgment"], ra: 1, xp: { 0: "True, subfolder files load on demand, but that's about when they load, not how they combine; once loaded, they're added, not overriding.", 2: "True, conflicts are left to the model, but that follows from the deciding fact: all files are concatenated rather than one overriding another." } });
+RZ("6.4b-3", { reasons: ["Imports keep CLAUDE.md shorter and easier to maintain", "Import paths resolve relative to the file that contains them", "Imported files expand into context at launch, just like CLAUDE.md itself"], ra: 2, xp: { 0: "True, imports make CLAUDE.md tidier, but that's organization, not savings; imported content still loads every session.", 1: "True, paths resolve relative to the importing file, but that's syntax; it doesn't change that imported content loads at launch." } });
+RZ("6.5a-3", { reasons: ["Rule files are guidance Claude reads; blocking needs a hook or a deny rule", "Claude usually follows rule files, so most code will respect them", "Rule files can be scoped by path so they load only when matching files are touched"], ra: 0, xp: { 1: "True, Claude usually follows them, but \"usually\" isn't blocking; enforcement needs a hook or deny rule.", 2: "True, rules can be path-scoped, but that controls when they load, not whether they're enforced; they remain guidance." } });
+RZ("6.7b-3", { reasons: ["Project settings take precedence over user settings when both set the same single value", "List settings like `permissions.allow` merge across scopes, not replace", "Both user and project settings files are read at startup"], ra: 1, xp: { 0: "True, single values follow precedence, but that's exactly what doesn't apply here; list settings merge instead.", 2: "True, both files are read, but reading both doesn't say how they combine; the deciding rule is that lists merge." } });
+RZ("6.8c-3", { reasons: ["Jira access is a common need that many teams share", "Community servers can use `${VAR}` expansion in `.mcp.json` to read tokens from the environment", "Existing servers cover standard systems; custom fits team-specific workflows"], ra: 2, xp: { 0: "True, Jira is a common need, but that alone doesn't say what to do; the guidance is to use an existing server and build custom only for team-specific work.", 1: "True, `${VAR}` expansion works with any server, which refutes one claim, but it doesn't say why custom is the wrong default." } });
+RZ("7.1c-3", { reasons: ["When a skill and a command share a name, the skill takes precedence", "Current docs say custom commands have been merged into skills", "Both a command file and a skill can be invoked by typing the same slash name"], ra: 0, xp: { 1: "True, commands were merged into skills, but that doesn't settle which one runs; the precedence rule does: the skill wins.", 2: "True, both can be invoked as `/review`, which is why there's a conflict, but it doesn't say which wins; the skill does." } });
+RZ("7.3a-4", { reasons: ["Forked skills keep verbose work out of the main conversation", "A fork runs the skill as a task, and pure guidelines give it nothing to do", "Forked skills run in a separate subagent with its own context"], ra: 1, xp: { 0: "True, forking keeps verbose work out of the main chat, but there's no work here; guidelines have no task for a fork to run.", 2: "True, a fork runs in its own subagent, but that's the mechanism; it helps only when there's a task to run, and guidelines have none." } });
+RZ("7.5a-3", { reasons: ["Subagents have tools to read and search code, not just run tests", "A subagent returns only its final summary to the main conversation, not its full work", "A subagent starts without your chat, so a bare task leaves it guessing"], ra: 2, xp: { 0: "True, subagents can read code, which rules out other explanations, but it doesn't explain the poor result; missing context does.", 1: "True, only the summary comes back, but that's about output; the result was poor because the subagent never saw your conversation." } });
+
+RZ("7.6c-3", { reasons: ["Small changes rarely span many files or need any up-front design decisions", "Planning's overhead outweighs its benefit when the diff is that clear", "You can still switch into plan mode if the change grows"], ra: 1, xp: { 0: "True, small diffs usually stay local, but that alone doesn't settle it; the deciding factor is that planning costs more than it adds when the diff is already clear.", 2: "True, you can switch into plan mode later, but that's a fallback, not the reason to skip planning; for a one-sentence diff, planning adds overhead without benefit." } });
+RZ("7.7b-3", { reasons: ["Compaction frees context space so the session can continue", "Claude can re-read source files after compaction to recover lost details", "A summary keeps the gist but may drop exact numbers held only in chat"], ra: 2, xp: { 0: "True, that's what compaction is for, but it doesn't explain the errors; the cause is that the summary can drop exact figures.", 1: "True, files on disk survive and can be re-read, but figures that lived only in chat can't be recovered that way; the summary is what loses them." } });
+RZ("7.9c-3", { reasons: ["Failed attempts stay in context and keep steering the next try", "A fresh session also frees context for the actual work", "What you learned from the failed attempts can sharpen the new prompt"], ra: 0, xp: { 1: "True, a clean session has more room, but space isn't the problem; the failed attempts in context keep shaping Claude's next try.", 2: "True, and you should use those lessons, but that's how to restart well, not why to restart; the deciding factor is that the failed tries keep steering Claude." } });
+RZ("6.3c-4", { reasons: ["Subdirectory CLAUDE.md files load on demand rather than at startup", "It loads only when Claude works on files in its own folder", "Path-scoped rules can match test files in many folders"], ra: 1, xp: { 0: "True, they load on demand, but that's about timing; what decides it is that they load only for files in their own folder.", 2: "True, and that's the fix to use instead, but it doesn't explain why the subdirectory file falls short; it only covers its own folder." } });
+RZ("7.6a-4", { reasons: ["Plan mode exists so Claude can research the codebase before proposing changes", "Running tests can reveal how the code currently behaves", "Plan mode blocks source edits, not reading or exploratory commands"], ra: 2, xp: { 0: "True, research is the purpose, but that alone doesn't say commands are allowed; what decides it is that plan mode blocks only source edits.", 1: "True, tests are useful for exploration, but usefulness doesn't mean the mode permits them; the key is that plan mode blocks only edits." } });
+RZ("8.1a-4", { reasons: ["It runs the agent loop with tools, permissions, hooks and sessions", "It does call the Messages API under the hood", "It provides typed request and response objects plus streaming helpers"], ra: 0, xp: { 1: "True, the model calls go through the API, but that's true of any client; the deciding factor is that the SDK runs the whole agent harness on top.", 2: "True, but the Client SDK offers that too; what sets the Agent SDK apart is the built-in loop, tools, permissions, hooks and sessions." } });
+RZ("8.2c-3", { reasons: ["A normal cheap run never reaches the cap, so the safety net costs nothing", "It caps runaway loops and over-spawning, counting subagent costs too", "The `ResultMessage` reports total cost after every run"], ra: 1, xp: { 0: "True, the cap is free when things go right, but that only shows it's harmless; the reason to set it is that it stops runaway spending.", 2: "True, but reporting cost after the fact doesn't prevent overspend; the cap stops a runaway run before it exceeds the limit." } });
+RZ("8.4b-3", { reasons: ["`canUseTool` is the place for interactive approval decisions", "Deny rules and hooks are evaluated earlier in the order than `canUseTool`", "Calls already approved by mode or allow rules never reach `canUseTool`"], ra: 2, xp: { 0: "True, but that's what it's for, not why it gets skipped; calls approved earlier by the mode or allow rules never reach it.", 1: "True, they run earlier, but that doesn't explain the skip; the gap is calls approved by the mode or allow rules that never reach the callback." } });
+RZ("8.4c-3", { reasons: ["`allowedTools` pre-approves but doesn't restrict `bypassPermissions`", "Deny rules still block calls in `bypassPermissions` mode", "`bypassPermissions` should only be used in isolated, sandboxed environments"], ra: 0, xp: { 1: "True, deny rules still apply, but none are set here; every tool runs because `allowedTools` only pre-approves and doesn't limit bypass.", 2: "True, that's good practice, but it doesn't change what runs; `allowedTools` doesn't restrict this mode, so every tool is approved." } });
+RZ("8.5c-3", { reasons: ["Layered checks add defense in depth for high-risk actions like refunds", "A hook applies one rule across built-in and MCP tools you don't wrap", "Hooks run before the permission mode is evaluated"], ra: 1, xp: { 0: "True, but defense in depth alone doesn't say what the hook adds; it covers tools your own code doesn't wrap.", 2: "True, hooks run early in the order, but that's about timing; the deciding factor is that one hook covers every tool, including ones you don't control." } });
+RZ("8.7a-4", { reasons: ["A 99% success rate is strong for guidance that lives in a prompt", "Prompts are the right place for tone and soft preferences", "A rule that must always hold needs deterministic enforcement"], ra: 2, xp: { 0: "True, 99% is good for guidance, but that's the problem; a financial limit must hold every time, so the remaining 1% needs a hook.", 1: "True, but that only says what prompts are good for; the deciding factor is that this rule must never fail, which takes deterministic enforcement." } });
+RZ("8.8b-3", { reasons: ["Both terminals write into the same transcript, so messages interleave", "Forking gives each branch its own session ID", "Resuming loads the full prior history into each terminal's new process"], ra: 0, xp: { 1: "True, but that describes forking, not what happens here; resuming twice keeps one transcript that both terminals write to.", 2: "True, both terminals load the history, but a fork does that too; the difference is that both then write to one shared transcript." } });
+RZ("8.9a-3", { reasons: ["Larger contexts cost more tokens per request", "An agent that trusts out-of-date results can act on wrong facts", "Extra context competes for the model's attention"], ra: 1, xp: { 0: "True, but cost isn't the main risk; stale results can mislead an agent that trusts them, which can be worse than no context.", 2: "True, but that applies to any extra context; the deciding issue for old work is that stale results can actively mislead." } });
+RZ("9.2a-3", { reasons: ["Both patterns can run subtasks at the same time", "Orchestrator-workers suit tasks whose subtasks are hard to predict", "Code fixes parallel subtasks in advance; an orchestrator picks them per input"], ra: 2, xp: { 0: "True, and that's why they look alike, but it doesn't separate them; the difference is who decides the subtasks.", 1: "True, that's when to use it, but it doesn't state the difference itself; in parallelization code fixes the subtasks, while an orchestrator decides them." } });
+RZ("9.4b-3", { reasons: ["Intermediate tool calls stay in the subagent instead of the coordinator", "The final message can be shaped into a structured summary for the coordinator", "Each subagent works in its own fresh context window"], ra: 0, xp: { 1: "True, a structured result helps, but the lean context comes from the intermediate work never reaching the coordinator.", 2: "True, but that describes the subagent's side; the benefit to the coordinator is that intermediate tool calls stay out of its context." } });
+RZ("9.5a-3", { reasons: ["Subagents start without the coordinator's conversation history", "The 2024 decision never made it into the task prompt", "A vague task leaves the subagent to choose its own scope"], ra: 1, xp: { 0: "True, but that's normal and fine when the prompt carries what matters; the failure was that the 2024 decision wasn't written into the task prompt.", 2: "True, a vague task invites guessing, but it doesn't say what was missing; the specific gap was the 2024 decision left out of the prompt." } });
+RZ("9.6a-3", { reasons: ["All three subagents start at roughly the same time", "Parallel runs avoid adding each subagent's time together", "The step ends when the slowest subagent finishes"], ra: 2, xp: { 0: "True, but starting together only rules out adding the times; what sets the total is when the slowest one finishes.", 1: "True, which rules out about 10 minutes, but it doesn't pick 5; the step ends when the slowest subagent does." } });
+RZ("9.10c-3", { reasons: ["One summary doesn't split into parts, so extra agents add only cost", "Multi-agent systems add coordination overhead", "Multi-agent setups use several times more tokens than a single call"], ra: 0, xp: { 1: "True, but overhead can be worth it for complex work; the deciding factor is that this task doesn't split into parts.", 2: "True, but cost alone isn't decisive for tasks that need several agents; here the task doesn't split, so the extra agents add nothing." } });
+RZ("9.11a-3", { reasons: ["The wind topic was assigned, so the decomposition isn't the gap", "The outage was reported as an empty result that looked like no data", "The writer can only work with the findings it's given"], ra: 1, xp: { 0: "True, that rules out the decomposition, but it doesn't say where the fault is; the outage was reported as an empty result.", 2: "True, which rules out the writer, but it doesn't locate the fault; the subagent reported an outage as 'no sources found'." } });
+RZ("8.2a-5", { reasons: ["Runs that hit `max_turns` or a budget limit still produce a result", "The `ResultMessage` also reports cost and usage", "Every run ends with one; its `subtype` says whether it succeeded"], ra: 2, xp: { 0: "True, but that's one example; the full answer is that every run ends with a `ResultMessage` and its `subtype` tells you the outcome.", 1: "True, but cost and usage don't tell you whether the task succeeded; the `subtype` field does." } });
+RZ("8.6b-4", { reasons: ["PostToolUse runs after the tool, so the deletion already happened", "A PostToolUse block can still shape what Claude does next", "PreToolUse is the hook that can stop a call before it runs"], ra: 0, xp: { 1: "True, but influencing the next step can't undo the deletion; the hook ran after the tool had already acted.", 2: "True, and that's the fix, but it doesn't explain why this file isn't safe; PostToolUse fires only after the deletion." } });
+RZ("8.9b-4", { reasons: ["Naming changed files saves the agent from re-reading everything", "It trusts remembered results unless told which files to re-read", "Forking keeps the same history, so it wouldn't refresh anything"], ra: 1, xp: { 0: "True, it's efficient, but the deciding factor is that without the note the agent won't re-read at all and trusts stale results.", 2: "True, which rules out forking, but it doesn't say why to tell it; the agent trusts old results unless told what changed." } });
+RZ("9.3a-4", { reasons: ["Hub-and-spoke keeps each subagent's context isolated", "Routing through the coordinator makes the system easier to debug", "The coordinator can't observe or handle errors in traffic that bypasses it"], ra: 2, xp: { 0: "True, but isolation is a side benefit; the deciding factor is that direct traffic escapes the coordinator's visibility and error handling.", 1: "True, but easier debugging follows from the real reason; the coordinator must see all traffic to observe, log and handle errors." } });
+RZ("9.3c-4", { reasons: ["Unsourced content breaks the citation chain; the gap needs research", "The writer's job is to synthesize existing findings, not to do new research", "Model knowledge can be outdated for current topics"], ra: 0, xp: { 1: "True, but role boundaries alone don't explain the harm; filling the gap leaves unsourced claims and breaks citations.", 2: "True, but even accurate knowledge would lack sources; the deciding factor is the broken citation chain." } });
+RZ("9.7b-4", { reasons: ["Per-file reviews keep each prompt focused and small", "The bug exists only between files, which per-file review can't see", "Integration passes usually run after the per-file reviews"], ra: 1, xp: { 0: "True, that's why per-file reviews are useful, but it doesn't explain the miss; the bug only exists between files.", 2: "True, that's a common order, but timing isn't the point; what was missing is a pass that sees across files." } });
+RZ("9.9c-4", { reasons: ["Commits give a readable history of the agent's progress", "Small commits make bad changes easy to revert", "After a crash, the next session sees what's done and resumes"], ra: 2, xp: { 0: "True, but a history matters because it lets the next session resume; that recovery is the deciding reason.", 1: "True, reverting is a benefit, but long runs commit mainly so a new session can pick up after a crash." } });
+RZ("10.1a-3", { reasons: ["Every extra token competes for attention, so key facts are recalled less", "Large requests cost more per call and take longer for the model to process", "Prompt caching can reduce the cost of a repeated wiki"], ra: 0, xp: { 1: "True, but cost and latency aren't the deciding issue; even a fast, cheap request would recall key facts less reliably.", 2: "True, caching helps cost, but it doesn't fix the problem; the extra tokens still dilute attention." } });
+
+RZ("10.2a-3", { reasons: ["Long inputs spread attention thinner, so any one constraint competes with more text", "Content in the middle of a long input gets less attention than the start or end", "A constraint stated only once is easier to miss than one that's repeated"], ra: 1, xp: { 0: "True, longer inputs do dilute attention, but that applies to every part; the deciding factor is that page 40 of 80 is the very middle, where recall is weakest.", 2: "True, repetition can help, but the constraint is ignored because of where it sits; the middle of a long input is the weakest spot, so move it to the start or end." } });
+RZ("10.3a-3", { reasons: ["Compaction shrinks the conversation so the agent has room to keep working", "The amount was stated many turns ago, far from the latest messages", "Summaries keep the gist of earlier turns but can blur exact figures"], ra: 2, xp: { 0: "True, that's what compaction is for, but it doesn't explain the error; the summary blurred the exact figure the agent now works from.", 1: "True, the amount came up early, but distance alone isn't the cause; compaction replaced it with a summary that blurred the number." } });
+RZ("10.4b-3", { reasons: ["Each fetch costs a tool call, but the context stays small and relevant", "Only the documents the task actually needs end up in the context", "Retrieving on demand means extra round trips before the final answer"], ra: 0, xp: { 1: "True, that's the benefit, but it's only half; the trade-off is that this focus comes at the cost of extra steps.", 2: "True, that's the cost, but it's only half of the trade-off; in exchange, the context stays small and relevant." } });
+RZ("10.5a-3", { reasons: ["Compaction frees context space so long chats can keep going", "Summaries can blur figures, so exact amounts need a block that's never summarized", "Running compaction more often just means more rewrites of the same earlier content, more chances to blur"], ra: 1, xp: { 0: "True, that's what compaction is for, but saving space doesn't protect specifics; exact amounts need a case-facts block that's never summarized.", 2: "True, frequent compaction adds more chances to blur a number, but the fix isn't timing; it's keeping exact facts in a block outside the summary." } });
+RZ("10.6c-3", { reasons: ["A third source could show which figure is more widely reported", "Reputable sources rarely publish outright errors, so the gap likely has another cause", "Figures from different years can both be correct, and dates show which is which"], ra: 2, xp: { 0: "True, a third source adds a data point, but it can't reconcile two correct figures; dates show they may simply come from different years.", 1: "True, and it points away from an error, but it doesn't say what explains the gap; dates do, by showing the figures may be from different years." } });
+RZ("10.9c-3", { reasons: ["A long prefix that's identical on every call is exactly what caching reuses", "Caching cuts cost and latency on every repeat call that reuses the same content", "Cached content doesn't change the model's answers"], ra: 0, xp: { 1: "True, that's the payoff, but it doesn't explain the fit; the manual is a long, identical prefix on every chat, which is what caching reuses.", 2: "True, caching is safe in that sense, but that holds for any cached prompt; the fit comes from the manual being a long, repeated prefix." } });
+RZ("11.1b-3", { reasons: ["`-p` runs the task once and prints the result without an interactive session", "No one is there to approve, so only pre-approved calls run", "Tools that were pre-approved run in `-p` mode without asking"], ra: 1, xp: { 0: "True, that's what `-p` does, but it doesn't say what happens to approval prompts; with no one to answer, unapproved calls are denied.", 2: "True, but that covers only pre-approved calls; the question is about the others, which are denied because no one is there to approve them." } });
+RZ("11.4c-3", { reasons: ["Detailed rules can go in path-scoped files that load only where relevant", "A very long style guide is harder for the team to maintain and review", "Root `CLAUDE.md` loads every run, so long files cost context and bury key rules"], ra: 2, xp: { 0: "True, that's where the detail can go, but it's the alternative, not the reason; root `CLAUDE.md` loads every run, so 2,000 lines cost context and bury key rules.", 1: "True, but maintenance is a side issue; the deciding factor is that it loads on every run, costing context and burying the rules that matter." } });
+RZ("11.5c-3", { reasons: ["Extra reasoning in the same session still starts from the writer's assumptions", "Extended thinking helps the model work through complex code more carefully", "A separate reviewer instance starts with a fresh context"], ra: 0, xp: { 1: "True, thinking does add care, but effort doesn't change the starting point; the same context carries the same assumptions and blind spots.", 2: "True, that's the fix, but it doesn't explain why more thinking fails; extra reasoning still starts from the writer's own assumptions." } });
+RZ("11.6c-3", { reasons: ["Confidence scores can help route findings once they're shown to be trustworthy", "Only labeled results show whether 90% really means right 9 times in 10", "Models often report high confidence even on findings that turn out wrong"], ra: 1, xp: { 0: "True, scores can drive routing, but only after calibration; labeled results are what show whether 90% really means right 9 times in 10.", 2: "True, overconfidence is common, but that only explains the doubt; calibration against labeled results is what makes the score trustworthy." } });
+RZ("11.8b-3", { reasons: ["Clear, specific instructions generally work better than vague ones", "Duplicate tests add maintenance cost without adding coverage", "Without the existing tests in context, Claude has nothing to compare against"], ra: 2, xp: { 0: "True, but rewording the request doesn't fix it; without the existing tests in context, Claude can't tell what would be a duplicate.", 1: "True, that's why duplicates are worth avoiding, but it doesn't explain why the instruction falls short; Claude can't see the tests that already exist." } });
+RZ("12.2c-3", { reasons: ["Self-reported confidence is often high even on unfamiliar cases", "Unusual cases are more likely to be answered wrongly than routine ones", "A single wrong answer doesn't by itself prove a score is miscalibrated"], ra: 0, xp: { 1: "True, unusual cases are riskier, but that explains the error, not the 9/10; self-reported confidence often stays high even on unfamiliar cases.", 2: "True, one miss isn't proof, but the deciding point is that self-ratings are often high on unfamiliar cases, so a confident miss is expected." } });
+RZ("12.4b-3", { reasons: ["Human review catches errors that automated checks can miss", "Reviewing everything wastes people on clear cases; route only doubtful outputs", "Schema validation catches format errors but not plausible-looking wrong values in the fields"], ra: 1, xp: { 0: "True, which is why review stays for doubtful outputs, but reviewing clear cases wastes that effort; route by calibrated score and checks.", 2: "True, which is why some review is needed, but it doesn't say which invoices; route only the doubtful ones and let the clear ones through." } });
+RZ("12.5c-3", { reasons: ["Some fields, like totals, carry more risk when they're wrong", "Thresholds should come from measured accuracy, not guesses", "A given score may mean different accuracy from one field to another"], ra: 2, xp: { 0: "True, risk can justify a stricter bar, but the deciding factor is calibration; the same score may mean different accuracy for each field.", 1: "True, but that holds for a single threshold too; the point is that measured accuracy can differ by field, so each may need its own." } });
+RZ("12.7a-3", { reasons: ["Validation only covers the document types that were actually tested", "Scanned receipts are often harder to extract than typed invoices", "500 typed invoices is a solid basis for trusting typed invoices"], ra: 0, xp: { 1: "True, receipts are usually harder, but even easy documents would need testing; the problem is that receipts were never validated at all.", 2: "True, the invoice results are solid, but they say nothing about receipts, which were never tested before being automated." } });
+RZ("10.3c-4", { reasons: ["Separate entries make it easy to see which issues are still open", "Updating or closing one issue can't erase another issue's details", "A running summary is rewritten as it grows and can drop details"], ra: 1, xp: { 0: "True, that's a useful side effect, but the main reason is protection; a change to one issue can't erase another's facts.", 2: "True, but that describes the problem, not why separate entries solve it; each issue keeps its own facts, so changing one can't erase another." } });
+RZ("10.5b-4", { reasons: ["Old raw tool outputs are often the bulkiest part of the context", "It can free a lot of space quickly in tool-heavy sessions with large search or file outputs", "The conversation and recent results stay; only old raw outputs become placeholders"], ra: 2, xp: { 0: "True, which is why clearing them frees so much, but light-touch is about what stays; the conversation and recent results are untouched.", 1: "True, but that's about how much it frees; it's light-touch because everything except old raw outputs stays as it was." } });
+RZ("10.7a-4", { reasons: ["Readers need both figures and their context to judge the disagreement", "Newer figures often reflect more current market conditions", "Dates may reveal that the gap is simply market growth between the two publication years"], ra: 0, xp: { 1: "True, recency matters, but it doesn't settle which figure is right; showing both with dates lets readers judge the disagreement.", 2: "True, dates can explain the gap, but that's a possible bonus; the main reason is that readers need both figures and their context to judge." } });
+RZ("11.1c-4", { reasons: ["`CLAUDE.md` lives in version control alongside the code", "Every run loads it automatically, so the checklist needn't be repeated per prompt", "A prompt can carry the checklist too, but every pipeline and job must copy and update it"], ra: 1, xp: { 0: "True, that's a useful side benefit, but the deciding factor is that every run loads it automatically.", 2: "True, but that's the drawback of the alternative; the reason `CLAUDE.md` wins is that every run picks it up automatically." } });
+RZ("11.3c-4", { reasons: ["Appending lets you add CI-specific rules to the existing prompt", "Both flags let you customize how Claude Code behaves in a particular CI or scripted run", "Replacing the default drops Claude Code's built-in tool-use and safety guidance"], ra: 2, xp: { 0: "True, but that's what it does, not why it's safer; replacing the default would drop the built-in tool-use and safety guidance.", 1: "True, but that applies to both flags; the difference is that `--system-prompt` replaces the default guidance and `--append-system-prompt` keeps it." } });
+RZ("11.6b-4", { reasons: ["Checking each candidate against the actual code drops the mistaken ones", "Finding passes favor recall, so they surface more candidates than are real", "False positives teach developers to ignore review comments"], ra: 0, xp: { 1: "True, that's why some candidates are wrong, but it doesn't say what verification adds; checking each against the code drops the mistaken ones.", 2: "True, that's the cost of false positives, but the reason to verify is that it filters them out by checking each finding against the code." } });
+RZ("11.8c-4", { reasons: ["Written standards also help human reviewers judge generated tests", "Standards in `CLAUDE.md` shape every CI run the same way", "Good tests check behavior rather than implementation details"], ra: 1, xp: { 0: "True, but the main benefit is upstream; `CLAUDE.md` shapes every CI run, so each generated test follows the same standard.", 2: "True, that's the kind of thing to document, but it doesn't explain why `CLAUDE.md`; it loads into every run, giving consistent tests." } });
+RZ("12.1a-4", { reasons: ["A one-step fix may well resolve the issue faster than waiting in a queue for a person", "Escalation handoffs should include a summary of the case", "An explicit request for a person is honored right away, whatever the agent thinks"], ra: 2, xp: { 0: "True, it might be faster, but speed doesn't override an explicit request; the customer asked for a person, so escalate.", 1: "True, a good handoff matters, but it's about how to escalate, not whether; an explicit request is honored right away." } });
+RZ("12.3c-4", { reasons: ["Acting on the wrong customer's account is worse than one extra question", "An order number identifies the account more reliably than name matching", "Asking adds a turn, but customers usually have the number handy"], ra: 0, xp: { 1: "True, that's why the order number works, but the deciding factor is risk; a wrong-account action is costly and hard to undo.", 2: "True, the extra turn is cheap, but low cost isn't the reason; guessing risks changing the wrong customer's data." } });
+RZ("12.5b-4", { reasons: ["A held-out calibration set should also look like the real traffic the system will see", "The prompt was shaped on the tuning examples, so they overstate real accuracy", "Calibration needs labeled examples with known correct answers"], ra: 1, xp: { 0: "True, representativeness matters too, but the deciding issue is that the prompt was shaped on the tuning data, which flatters the results.", 2: "True, but tuning data has labels too; the problem is that the prompt was shaped on it, so it overstates accuracy." } });
+RZ("12.6a-4", { reasons: ["Receipts are a different document type from most of the volume", "Overall accuracy is a useful headline for the whole pipeline", "A small segment can be far worse without moving the average much"], ra: 2, xp: { 0: "True, and that's a reason to look, but being different doesn't show they're worse; at 3% of volume, receipts could be far worse without moving the average.", 1: "True, but a headline hides segments; at 3% of volume, receipts could fail badly while the overall number barely moves." } });
+RZ("12.7b-4", { reasons: ["Each segment that meets the bar can be automated on its own", "Receipts can stay with human review while they're improved", "Automating invoices sooner saves reviewer time"], ra: 0, xp: { 1: "True, but that's what happens to receipts; the reason invoices can go now is that each segment is validated and automated on its own.", 2: "True, that's the payoff, but it isn't the justification; invoices met the bar, and each passing segment can be automated on its own." } });
+
 /* ---------- state & storage ---------- */
 const KEY = "ccarf-path-v1";
 const blank = () => ({ v: 2, xp: 0, streak: { n: 0, last: null, freezes: 0 }, done: {}, cps: {}, sk: {}, seen: {}, missedQ: {}, days: {}, final: { run: null, hist: [], seen: {} } });
@@ -14056,7 +14404,56 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 const $ = s => document.querySelector(s);
 const app = document.getElementById("app");
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const md = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+/* JSON-looking text (objects/arrays with keys, quoted or not, "___" blanks allowed) is shown as an indented code block. */
+function jClose(s, i) {
+  let d = 0, inS = false;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (inS) { if (c === "\\") j++; else if (c === '"') inS = false; continue; }
+    if (c === '"') inS = true;
+    else if (c === "{" || c === "[") d++;
+    else if (c === "}" || c === "]") { d--; if (d === 0) return j; if (d < 0) return -1; }
+  }
+  return -1;
+}
+function prettyJ(s) {
+  s = s.replace(/\s*\n\s*/g, " ");
+  let out = "", ind = 0, inS = false;
+  const nl = () => "\n" + "  ".repeat(ind);
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inS) { out += c; if (c === "\\") out += s[++i] || ""; else if (c === '"') inS = false; continue; }
+    if (c === '"') { inS = true; out += c; continue; }
+    if (c === "{" || c === "[") {
+      const j = jClose(s, i), inner = j > 0 ? s.slice(i, j + 1) : "";
+      if (j > 0 && (inner.length <= 32 && !/[{[]/.test(inner.slice(1, -1)) || /^[{[]\s*(…|\.\.\.)?\s*[}\]]$/.test(inner))) { out += inner; i = j; continue; }
+      ind++; out += c + nl(); while (s[i + 1] === " ") i++; continue;
+    }
+    if (c === "}" || c === "]") { ind = Math.max(0, ind - 1); out = out.replace(/ +$/, ""); out += nl() + c; continue; }
+    if (c === ",") { out += "," + nl(); while (s[i + 1] === " ") i++; continue; }
+    out += c;
+  }
+  return out;
+}
+/* Split text into plain and JSON segments. A segment counts as JSON if it has a key:value and is long or nested. */
+function jSegs(s) {
+  const out = []; let last = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== "{" && s[i] !== "[") continue;
+    const j = jClose(s, i); if (j < 0) continue;
+    const seg = s.slice(i, j + 1);
+    if (!/[{,]\s*"?[\w$]+"?\s*:/.test(seg) || (seg.length < 40 && !/[{[][^{}[\]]*[{[]/.test(seg))) { i = j; continue; }
+    let a = i, b = j + 1;
+    if (s[a - 1] === "`" && s[b] === "`") { a--; b++; }
+    out.push({ t: s.slice(last, a) }, { j: seg }); last = b; i = b - 1;
+  }
+  if (!out.length) return null;
+  out.push({ t: s.slice(last) });
+  return out;
+}
+const mdInline = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+const md = s => { const g = typeof s === "string" && /[{[]/.test(s) ? jSegs(s) : null; return g ? g.map(x => x.j ? `<pre class="jblk"><code>${esc(prettyJ(x.j))}</code></pre>` : mdInline(x.t.trim() ? x.t : "")).join("") : mdInline(s); };
+
 const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const shuffleNot = a => { if (a.length < 2) return a.slice(); let b; do { b = shuffle(a); } while (b.every((x, i) => x === a[i])); return b; };
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -14410,7 +14807,24 @@ function step() {
   it.type === "card" ? showCard(it) : showEx(it);
   if (R.exam) tick();
 }
-function wireQuit() { $("#quit").onclick = () => { if (TIMER) { clearInterval(TIMER); TIMER = null; } R = null; save(); renderHome(); }; }
+function askLeave(onYes) {
+  const what = R && R.mode === "lesson" ? "lesson" : R && R.mode === "cp" ? "checkpoint" : R && R.exam ? "exam" : "session";
+  const ov = document.createElement("div");
+  ov.className = "askov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "askh");
+  ov.innerHTML = `<div class="asksheet"><h2 id="askh">Leave this ${what}?</h2><p class="muted">Your progress in this ${what} will be lost.</p><div class="stack"><button class="btn" id="askstay">Keep going</button><button class="btn ghost" id="askleave">Leave</button></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.querySelector("#askstay").onclick = close;
+  ov.querySelector("#askleave").onclick = () => { close(); onYes(); };
+  ov.onclick = ev => { if (ev.target === ov) close(); };
+  ov.querySelector("#askstay").focus();
+}
+function wireQuit() {
+  $("#quit").onclick = () => {
+    const leave = () => { if (TIMER) { clearInterval(TIMER); TIMER = null; } R = null; save(); renderHome(); };
+    if (R && (R.pos > 0 || R.results.length)) askLeave(leave); else leave();
+  };
+}
 function showCard(it) {
   const c = it.c;
   app.innerHTML = sessionBar() + `<main><div class="label">Concept ${it.i + 1} of ${it.n}</div><div class="card"><h2>${esc(c.h)}</h2>${c.b.split("\n").map(p => `<p>${md(p)}</p>`).join("")}${c.code ? `<pre><code>${esc(c.code)}</code></pre>` : ""}</div></main><div class="foot"><button class="btn" id="go">Continue</button></div>`;
@@ -14420,7 +14834,7 @@ function showCard(it) {
 
 /* ---------- exercise renderers ---------- */
 const TYPE_LABEL = { mc: "Pick the answer", tf: "True or trap?", match: "Match the pairs", order: "Put in order", blank: "Fill the blanks", bug: "Spot the bug", design: "Pick the better design",
-  rank: "Rank the fixes", reason: "Answer and reason", fix: "Fix it", sort: "Sort into buckets", elim: "Eliminate the distractors" };
+  rank: "Rank the fixes", reason: "Answer and reason", fix: "Fix it", sort: "Sort into buckets", elim: "Pick the best fix" };
 const NUMW = ["", "ONE", "TWO", "THREE", "FOUR"];
 const TRAPS = { prompt: "Relies on the prompt being followed", over: "Over-engineered for the problem", signal: "Uses an unreliable signal", wrong: "Misunderstands how the API works", other: "Solves a different problem", scope: "Right idea, wrong place", symptom: "Patches the symptom, not the cause" };
 const pickN = e => Array.isArray(e.a) ? e.a.length : 1;
@@ -14486,11 +14900,12 @@ function showEx(it) {
         const first = e.t === "fix" ? e.a : e.a;
         if (+st.sel !== first) { mark(btns, [String(first)], [st.sel]); return grade(it, false, e.t === "fix" ? `The faulty line is line ${e.a + 1}.` : ""); }
         if (!R.exam) btns.forEach(b => { if (b.dataset.i === st.sel) b.classList.add("right"); });
+        if (e.t === "elim") return grade(it, true, "");
         st.stage = 2; ready(false); check.textContent = R.exam ? "Next" : "Check";
         const s2 = $("#stage2");
         if (e.t === "reason" || e.t === "fix") {
           const opts = e.t === "reason" ? e.reasons : e.fixes, key = e.t === "reason" ? e.ra : e.fa;
-          s2.innerHTML = `<h3 class="s2h">${e.t === "reason" ? md(e.rq || "Why is that the right answer?") : "Pick the correct replacement for that line."}</h3><div class="stack" id="opts2">${shuffle(opts.map((o, i) => i)).map(i => `<button class="opt ${e.t === "fix" ? "codeopt" : ""}" data-i="${i}">${e.t === "fix" ? esc(opts[i]) : md(opts[i])}</button>`).join("")}</div>`;
+          s2.innerHTML = `<h3 class="s2h">${e.t === "reason" ? md(e.rq || "Why is that the right answer?") : "Pick the correct replacement for that line."}</h3><div class="stack" id="opts2">${shuffle(opts.map((o, i) => i)).map(i => `<button class="opt ${e.t === "fix" ? "codeopt" : ""}" data-i="${i}">${e.t === "fix" ? esc(jSegs(opts[i]) ? opts[i].replace(/[{[][\s\S]*[}\]]/, m => prettyJ(m).replace(/\n/g, "\n" + (opts[i].match(/^ */)[0]))) : opts[i]) : md(opts[i])}</button>`).join("")}</div>`;
           const b2 = [...s2.querySelectorAll(".opt")];
           b2.forEach(b => b.onclick = () => { st.sel2 = b.dataset.i; b2.forEach(x => x.classList.toggle("sel", x === b)); ready(true); });
           check.onclick = () => { b2.forEach(b => b.disabled = true); const ok = +st.sel2 === key; mark(b2, [String(key)], [st.sel2]); grade(it, ok, ""); };
@@ -14516,7 +14931,7 @@ function showEx(it) {
       b.classList.add("sel"); st[side] = b;
       if (st.l && st.r) {
         const L = st.l, Rb = st.r; st.l = st.r = null;
-        if (L.dataset.i === Rb.dataset.i) {
+        if (e.pairs[+L.dataset.i][1] === e.pairs[+Rb.dataset.i][1]) {
           [L, Rb].forEach(x => { x.classList.remove("sel"); x.classList.add("ok"); x.disabled = true; });
           st.done.add(+L.dataset.i);
           if (st.done.size === e.pairs.length) { check.textContent = "Continue"; ready(true); }
@@ -14538,9 +14953,10 @@ function showEx(it) {
     draw();
     check.onclick = () => { const ok = st.picked.every((v, k) => v === k); app.querySelectorAll("#slots .chip,#pool .chip").forEach(b => b.disabled = true); grade(it, ok, ok ? "" : [e.t === "rank" ? "Best to worst:" : "Correct order:"].concat(st.list.map((s, k) => `${k + 1}. ${s}`))); };
   } else if (e.t === "blank") {
-    const parts = e.text.split("___");
+    const jt = /[{[]/.test(e.text) && jSegs(e.text.replace(/___/g, "zzBLANKzz")), parts = (jt ? prettyJ(e.text.replace(/___/g, "zzBLANKzz")).replace(/zzBLANKzz/g, "___").replace(/\n([}\]]) +(?=[^\s,}\]])/g, "\n$1\n") : e.text).split("___");
+    if (jt) $("#sentence").classList.add("codesent");
     const draw = () => {
-      $("#sentence").innerHTML = parts.map((p, k) => md(p) + (k < parts.length - 1 ? `<button class="blank ${st.fill[k] !== null ? "filled" : ""}" data-k="${k}" aria-label="Blank ${k + 1}">${st.fill[k] !== null ? esc(e.bank[st.fill[k]]) : "&nbsp;"}</button>` : "")).join("");
+      $("#sentence").innerHTML = parts.map((p, k) => (jt ? esc(p) : md(p)) + (k < parts.length - 1 ? `<button class="blank ${st.fill[k] !== null ? "filled" : ""}" data-k="${k}" aria-label="Blank ${k + 1}">${st.fill[k] !== null ? esc(e.bank[st.fill[k]]) : "&nbsp;"}</button>` : "")).join("");
       $("#bank").innerHTML = st.bank.map(i => `<button class="chip ${st.fill.includes(i) ? "used" : ""}" data-i="${i}">${esc(e.bank[i])}</button>`).join("");
       app.querySelectorAll("#bank .chip:not(.used)").forEach(b => b.onclick = () => { const k = st.fill.indexOf(null); if (k >= 0) { st.fill[k] = +b.dataset.i; draw(); } });
       app.querySelectorAll(".blank").forEach(b => b.onclick = () => { st.fill[+b.dataset.k] = null; draw(); });
@@ -14621,13 +15037,9 @@ function explain(e, st) {
     body = sec("The faulty line", optList(e.lines, e.a, sel, x.lines || {}, rightWhy, true));
   } else if (e.t === "reason" || e.t === "elim" || e.t === "fix") {
     const s1 = e.t === "fix" ? optList(e.lines, e.a, sel, x.lines || {}, x.line || rightWhy, true) : optList(e.opts, e.a, sel, x.opts || {}, e.t === "elim" ? (x.right || e.why) : (x.answer || rightWhy));
-    body = sec(e.t === "fix" ? "Step 1: the line to change" : "Step 1: the answer", s1);
+    body = sec(e.t === "fix" ? "Step 1: the line to change" : e.t === "elim" ? "The answer" : "Step 1: the answer", s1);
     if (e.t === "reason") body += sec("Step 2: the reason", optList(e.reasons, e.ra, st.sel2 != null ? [+st.sel2] : [], x.reasons || {}, x.reason || rightWhy));
     if (e.t === "fix") body += sec("Step 2: the replacement", optList(e.fixes, e.fa, st.sel2 != null ? [+st.sel2] : [], x.fixes || {}, x.fix || rightWhy, true));
-    if (e.t === "elim") body += sec("Step 2: why each distractor fails", e.opts.map((o, i) => i).filter(i => i !== e.a).map(i => {
-      const mine = st.tr && st.tr[i], ok = !mine || mine === e.traps[i];
-      return `<div class="xprow"><div class="xptext">${md(e.opts[i])}</div><p class="xpwhy"><b>${esc(TRAPS[e.traps[i]])}.</b>${!ok ? ` <span class="xpbad">You chose: ${esc(TRAPS[mine])}.</span>` : ""}</p></div>`;
-    }).join(""));
   } else if (e.t === "sort") {
     const notes = x.items || {};
     body = sec("Where each item belongs", e.items.map(([t, k], i) => { const mine = st.assign ? st.assign[i] : null, wrong = mine != null && mine !== k;

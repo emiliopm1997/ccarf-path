@@ -1,5 +1,5 @@
 // Offline cache for the CCAR-F Learning Path. Bump VERSION on every content update.
-const VERSION = "ccarf-v9";
+const VERSION = "ccarf-v10";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
