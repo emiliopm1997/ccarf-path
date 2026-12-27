@@ -220,6 +220,39 @@ h2 .jblk{font-size:13.5px}
 .askov{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .asksheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom))}
 .asksheet h2{margin:0 0 6px}.asksheet p{margin:0 0 16px}
+.statbtn{background:none;border:0;padding:6px 4px;min-height:44px;cursor:pointer;font:inherit;font-weight:700}
+.hero{text-align:center;margin:6px 0 4px}
+.ringwrap{position:relative;display:inline-block}.ringwrap .ringtxt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ringtxt b{font-size:38px;line-height:1}.ringtxt span{font-size:13px;color:var(--muted)}.ringwrap.sm .ringtxt b{font-size:17px}
+.ring circle{transition:stroke-dasharray .6s ease}
+.kpis button{border:2px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center;background:none;color:inherit;font:inherit;cursor:pointer}
+.kpis b small{font-size:14px;color:var(--muted);font-weight:600}
+.dgrid{display:grid;gap:12px;margin:6px 0 14px}
+.dcard{display:flex;gap:14px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+.dname{font-weight:700;line-height:1.25}
+.lvl{display:flex;gap:4px;margin:7px 0 3px}.lvl i{flex:1;max-width:34px;height:6px;border-radius:9px;background:var(--soft)}.lvl i.on{background:var(--good)}
+.calhead{display:flex;align-items:center;justify-content:space-between}
+.calnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.calnav .iconbtn{font-size:26px;line-height:1}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.cal b{font-size:12px;color:var(--muted)}
+.cd{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:14px;color:var(--muted)}
+.cd.on{background:var(--accent);color:#fff;font-weight:700}.cd.fz{background:#dbeafe;color:#1d4ed8}.cd.now{outline:2px solid var(--ink);outline-offset:1px}
+.cd.sample{display:inline-flex;width:16px;height:16px;font-size:10px;vertical-align:middle;margin:0 4px 0 8px}
+.lvbar{display:flex;gap:2px;height:10px;border-radius:99px;overflow:hidden;margin:8px 0 2px;background:var(--soft)}
+.lvbar i,.lvkey i{display:block}.l0{background:var(--soft)}.l1{background:#f4c7b4}.l2{background:#f2a65a}.l3{background:#7fc89a}.l4{background:var(--good)}
+.lvkey{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 10px;color:var(--muted)}.lvkey span{display:flex;align-items:center;gap:5px}.lvkey i{width:12px;height:12px;border-radius:4px;border:1px solid var(--line)}
+.goal{border:2px solid var(--line);border-radius:18px;padding:12px 14px;margin:4px 0 18px}
+.goal.met{border-color:var(--good)}
+.goalhead{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.grow2{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.gchk{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;color:#fff}
+.gchk.on{background:var(--good);border-color:var(--good)}.gchk svg{width:14px;height:14px}
+.gtxt{flex:1;font-size:15px}
+.btn.mini{width:auto;min-height:36px;padding:6px 14px;font-size:14px;flex:none}
+.gnote.met{border-color:var(--good)}
+.dateinp{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.phase{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:16px 0 6px;gap:2px}.phase i{display:block;background:var(--accent)}.phase i.p2{background:var(--good)}
+.phaselbl{display:flex;justify-content:space-between;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -14452,7 +14485,7 @@ function jSegs(s) {
   return out;
 }
 const mdInline = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-const md = s => { const g = typeof s === "string" && /[{[]/.test(s) ? jSegs(s) : null; return g ? g.map(x => x.j ? `<pre class="jblk"><code>${esc(prettyJ(x.j))}</code></pre>` : mdInline(x.t.trim() ? x.t : "")).join("") : mdInline(s); };
+const md = s => { const g = typeof s === "string" && /[{[]/.test(s) ? jSegs(s) : null; return g ? g.map(x => x.j ? `<pre class="jblk"><code>${esc(prettyJ(x.j))}</code></pre>` : mdInline(x.t.trim() ? x.t.replace(/^\s*[.,;:]\s*/, "") : "")).join("") : mdInline(s); };
 
 const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const shuffleNot = a => { if (a.length < 2) return a.slice(); let b; do { b = shuffle(a); } while (b.every((x, i) => x === a[i])); return b; };
@@ -14549,24 +14582,66 @@ function stopOpen(st) {
 }
 
 /* ---------- streak ---------- */
+/* Each missed day uses one freeze. With too few freezes left the streak starts over.
+   A freeze is earned for every 7 days in a row, up to 2 banked. Frozen days are kept for the calendar. */
 function bumpStreak() {
   const t = today(), st = S.streak;
   if (st.last === t) return false;
-  const gap = st.last ? dayDiff(st.last, t) : 99;
+  const gap = st.last ? dayDiff(st.last, t) : 99, missed = gap - 1;
   if (gap === 1) st.n += 1;
-  else if (gap === 2 && st.freezes > 0) { st.freezes -= 1; st.n += 1; }
-  else st.n = 1;
+  else if (missed >= 1 && missed <= st.freezes) {
+    st.freezes -= missed; st.n += 1;
+    S.frozen = S.frozen || {};
+    for (let i = 1; i <= missed; i++) { const d = new Date(st.last + "T12:00:00"); d.setDate(d.getDate() + i); S.frozen[today(d)] = 1; }
+  } else st.n = 1;
   st.last = t;
   if (st.n % 7 === 0 && st.freezes < 2) st.freezes += 1;
   return true;
 }
-function liveStreak() { const st = S.streak; if (!st.last) return 0; const g = dayDiff(st.last, today()); return g <= 1 || (g === 2 && st.freezes > 0) ? st.n : 0; }
+/* The streak as it stands today: missed days since the last practice must be covered by banked freezes. */
+function liveStreak() { const st = S.streak; if (!st.last) return 0; const g = dayDiff(st.last, today()); return g <= 1 || g - 1 <= st.freezes ? st.n : 0; }
+function pendingFrozen() {
+  const st = S.streak, out = {}; if (!st.last) return out;
+  const g = dayDiff(st.last, today());
+  if (g >= 2 && g - 1 <= st.freezes) for (let i = 1; i < g; i++) { const d = new Date(st.last + "T12:00:00"); d.setDate(d.getDate() + i); out[today(d)] = 1; }
+  return out;
+}
+let CALM = 0;
+function streakSheet() {
+  const ov = document.createElement("div");
+  ov.className = "askov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Practice calendar");
+  const draw = () => {
+    const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + CALM);
+    const y = base.getFullYear(), m = base.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, nd = new Date(y, m + 1, 0).getDate();
+    const fz = Object.assign({}, S.frozen || {}, pendingFrozen()), t = today();
+    let cells = "", count = 0;
+    for (let i = 0; i < first; i++) cells += `<span></span>`;
+    for (let d = 1; d <= nd; d++) {
+      const k = today(new Date(y, m, d)), xp = S.days[k] || 0, f = !xp && fz[k];
+      if (xp) count++;
+      cells += `<span class="cd ${xp ? "on" : ""} ${f ? "fz" : ""} ${k === t ? "now" : ""}" title="${k}${xp ? ` · ${xp} XP` : f ? " · freeze used" : ""}" aria-label="${base.toLocaleString(undefined, { month: "long" })} ${d}: ${xp ? `practiced, ${xp} XP` : f ? "streak freeze" : "no practice"}">${f ? "❄" : d}</span>`;
+    }
+    const n = liveStreak(), fr = S.streak.freezes;
+    ov.innerHTML = `<div class="asksheet"><div class="calhead"><div class="stat" style="color:var(--accent);font-size:22px">${I.flame}<span>${n} day${n === 1 ? "" : "s"}</span></div><div class="grow"></div><button class="iconbtn" id="calx" aria-label="Close">${I.x}</button></div>
+    <p class="muted small" style="margin:4px 0 12px">${fr} streak freeze${fr === 1 ? "" : "s"} banked. Each missed day uses one; you earn one every 7 days in a row (max 2).</p>
+    <div class="calnav"><button class="iconbtn" id="calp" aria-label="Previous month">‹</button><b>${base.toLocaleString(undefined, { month: "long", year: "numeric" })}</b><button class="iconbtn" id="caln" aria-label="Next month" ${CALM >= 0 ? "disabled" : ""}>›</button></div>
+    <div class="cal">${["M", "T", "W", "T", "F", "S", "S"].map(d => `<b>${d}</b>`).join("")}${cells}</div>
+    <p class="small muted" style="margin:12px 0 0"><span class="cd on sample"></span> practiced <span class="cd fz sample">❄</span> freeze used · ${count} day${count === 1 ? "" : "s"} this month</p></div>`;
+    ov.querySelector("#calx").onclick = () => ov.remove();
+    ov.querySelector("#calp").onclick = () => { CALM--; draw(); };
+    ov.querySelector("#caln").onclick = () => { if (CALM < 0) { CALM++; draw(); } };
+  };
+  CALM = 0; draw();
+  ov.onclick = ev => { if (ev.target === ov) ov.remove(); };
+  document.body.appendChild(ov);
+  ov.querySelector("#calx").focus();
+}
 
 /* ---------- tabs ---------- */
 let TAB = "path";
 const TABS = [["path", "Path", "route"], ["practice", "Practice", "target"], ["progress", "Progress", "chart"], ["backup", "Backup", "shield"]];
 function topBar(title) {
-  return `<div class="top"><div class="stat" style="color:var(--accent)" aria-label="Day streak">${I.flame}<span>${liveStreak()}</span></div>
+  return `<div class="top"><button class="stat statbtn" id="streakbtn" style="color:var(--accent)" aria-label="Day streak: ${liveStreak()}. Open practice calendar">${I.flame}<span>${liveStreak()}</span></button>
   <div class="stat" style="color:#d9a400" aria-label="Total XP">${I.star}<span>${S.xp} XP</span></div><div class="grow"></div><b class="toptitle">${esc(title)}</b></div>`;
 }
 function navBar() {
@@ -14574,6 +14649,7 @@ function navBar() {
 }
 function shell(title, body) {
   app.innerHTML = topBar(title) + `<main class="withnav">${body}</main>` + navBar();
+  $("#streakbtn").onclick = streakSheet;
   app.querySelectorAll(".tab").forEach(b => b.onclick = () => { TAB = b.dataset.tab; renderHome(); window.scrollTo(0, 0); });
 }
 function renderHome() {
@@ -14586,7 +14662,7 @@ function renderHome() {
 /* ---------- path tab ---------- */
 function renderPath() {
   const n = nextStop();
-  let h = "";
+  let h = goalCard();
   for (const u of UNITS) {
     if (!u.ready) continue;
     h += `<section class="unit"><div class="unithead"><b>Unit ${u.n}</b><span>${esc(u.title)}</span><small>${esc(u.blurb)}</small></div>`;
@@ -14605,6 +14681,7 @@ function renderPath() {
   }
   h += `<h2 style="margin-top:4px">Coming next</h2><p class="muted small" style="margin-top:0">These units unlock as they're written and once you pass the checkpoint before them.</p><div class="lockedlist">${UNITS.filter(u => !u.ready).map(u => `<div><span>${u.n}. ${esc(u.title)}</span><span>${u.lessons} lessons</span></div>`).join("")}</div>`;
   shell("Path", h);
+  wireGoal();
   const map = Object.fromEntries(allStops().map(s => [s.id, s]));
   app.querySelectorAll(".stop:not([disabled])").forEach(b => b.onclick = () => openStop(map[b.dataset.id]));
   const nb = app.querySelector(".stop.next");
@@ -14684,7 +14761,7 @@ const expand = q => q.t === "case" ? caseSubs(q).map(exItem) : [exItem(q)];
 const newSession = (mode, items, extra = {}) => {
   const ex = items.filter(i => i.q);
   return Object.assign({ mode, items, pos: 0, hearts: Infinity, xp: 0, mistakes: 0, firstTry: {}, results: [],
-    used: new Set(ex.map(i => i.q.parent || i.q.id)), retry: [], skills: new Set(ex.map(i => i.q.s)), total: ex.length }, extra);
+    used: new Set(ex.map(i => i.q.parent || i.q.id)), retry: [], skills: new Set(ex.map(i => i.q.s)), total: ex.length, goal: items.length, got: 0 }, extra);
 };
 function fillPlan(skills, N) {
   const order = skills.slice().sort((a, b) => eff(a) - eff(b) + (Math.random() - 0.5) * 0.6), plan = [];
@@ -14794,7 +14871,8 @@ function tick() {
 }
 
 function sessionBar() {
-  const pct = Math.min(100, Math.round(R.pos / R.items.length * 100));
+  /* Moves one equal step per card read or question answered right; a miss adds nothing until a retry is answered right. */
+  const pct = Math.min(100, Math.round(R.got / R.goal * 100));
   const right = R.exam ? `<div class="timer">${I.clock}<span id="timer"></span></div>` : R.hearts === Infinity ? "" : `<div class="hearts" aria-label="${R.hearts} hearts left">${[0, 1, 2].map(i => `<span style="color:${i < R.hearts ? "var(--bad)" : "var(--lock)"}">${I.heart}</span>`).join("")}</div>`;
   return `<div class="top"><button class="iconbtn" id="quit" aria-label="Quit">${I.x}</button><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>${right}</div>`;
 }
@@ -14829,7 +14907,7 @@ function showCard(it) {
   const c = it.c;
   app.innerHTML = sessionBar() + `<main><div class="label">Concept ${it.i + 1} of ${it.n}</div><div class="card"><h2>${esc(c.h)}</h2>${c.b.split("\n").map(p => `<p>${md(p)}</p>`).join("")}${c.code ? `<pre><code>${esc(c.code)}</code></pre>` : ""}</div></main><div class="foot"><button class="btn" id="go">Continue</button></div>`;
   wireQuit();
-  $("#go").onclick = () => { R.pos++; step(); };
+  $("#go").onclick = () => { R.got++; R.pos++; step(); };
 }
 
 /* ---------- exercise renderers ---------- */
@@ -14984,8 +15062,9 @@ function grade(it, ok, ans) {
   const first = !it.retry && !(it.eid in R.firstTry);
   if (first) R.firstTry[it.eid] = ok;
   record(it.q, ok, !!it.retry);
-  if (R.exam) { R.results.push({ q: it.q, e: it.e, st: it.st, ok }); R.pos++; return step(); }
+  if (R.exam) { R.results.push({ q: it.q, e: it.e, st: it.st, ok }); R.got++; R.pos++; return step(); }
   if (ok) {
+    R.got++;
     R.xp += first ? 10 : 5;
     if (R.mode === "cp" && first) R.correct++;
   } else {
@@ -15079,6 +15158,7 @@ const MODE_TITLE = { practice: "Practice complete", review: "Unit review complet
 function finish() {
   const r = R;
   if (TIMER) { clearInterval(TIMER); TIMER = null; }
+  const wasDone = r.mode === "lesson" ? !!S.done[r.id] : r.stop ? !!S.done[r.stop.id] : r.mode === "cp" ? !!(S.cps[r.u] && S.cps[r.u].passed) : true;
   const firstOk = Object.values(r.firstTry).filter(Boolean).length;
   const acc = r.total ? Math.round(firstOk / r.total * 100) : 0;
   let title, sub, extra = "";
@@ -15115,10 +15195,14 @@ function finish() {
   S.xp += r.xp;
   S.days[today()] = (S.days[today()] || 0) + r.xp;
   const bumped = bumpStreak();
+  const nowDone = r.mode === "lesson" ? !!S.done[r.id] : r.stop ? !!S.done[r.stop.id] : r.mode === "cp" ? !!(S.cps[r.u] && S.cps[r.u].passed) : false;
+  const before = goalProgress().complete;
+  const gp = !wasDone && nowDone ? logActivity("stops") : r.mode === "cp" || r.mode === "lesson" || r.stop ? goalProgress() : logActivity("practice");
+  const gnote = gp.need ? `<div class="note gnote ${gp.complete ? "met" : ""}">${gp.complete ? `${I.check} <b>${before ? "Today's goal is done." : "Daily goal complete!"}</b>` : `<b>Today's goal: ${gp.pct}%.</b> ${[gp.g.stops > gp.lg.stops ? `${gp.g.stops - gp.lg.stops} path stop${gp.g.stops - gp.lg.stops > 1 ? "s" : ""}` : "", gp.g.practice > gp.lg.practice ? `${gp.g.practice - gp.lg.practice} practice session${gp.g.practice - gp.lg.practice > 1 ? "s" : ""}` : "", gp.g.final > gp.lg.final ? "the final mock exam" : ""].filter(Boolean).join(" and ")} to go.`}</div>` : "";
   save();
   const retry = r.mode === "cp" && !(S.cps[r.u] && S.cps[r.u].passed);
   app.innerHTML = `<main class="center" style="padding-top:6vh"><h1>${title}</h1><p class="muted" style="margin:0">${sub}</p>
-  <div class="kpis"><div><b>+${r.xp}</b><span>XP</span></div><div><b>${acc}%</b><span>first-try accuracy</span></div><div><b>${liveStreak()}</b><span>day streak${bumped && S.streak.n > 1 ? " +1" : ""}</span></div></div>${extra}</main>
+  <div class="kpis"><div><b>+${r.xp}</b><span>XP</span></div><div><b>${acc}%</b><span>first-try accuracy</span></div><div><b>${liveStreak()}</b><span>day streak${bumped && S.streak.n > 1 ? " +1" : ""}</span></div></div>${gnote}${extra}</main>
   <div class="foot"><div class="stack">${retry ? `<button class="btn" id="again">Try again</button>` : ""}<button class="btn ${retry ? "ghost" : ""}" id="home">Continue</button></div></div>`;
   R = null;
   $("#home").onclick = renderHome;
@@ -15224,6 +15308,7 @@ function submitFinal(timeUp) {
   const att = { date: today(), right, n: 60, scaled: sc, scen: run.scen, dom, scn, used, timeUp, ids: run.ids, ans: run.ans, flag: run.flag };
   F.hist.push(att); if (F.hist.length > 10) F.hist.shift();
   F.run = null;
+  logActivity("final");
   S.xp += right * 10; S.days[today()] = (S.days[today()] || 0) + right * 10; bumpStreak();
   save();
   finalResults(att);
@@ -15250,24 +15335,113 @@ function finalResults(att) {
   $("#back").onclick = $("#done").onclick = () => { TAB = "practice"; renderHome(); };
 }
 
+/* ---------- daily plan ---------- */
+/* A study plan aimed at an exam date. Each morning (first open of the day) it sets today's goal from where you
+   actually are: the path stops left are spread evenly over the learning days, and the last days before the exam
+   are kept for full mock exams and weak-spot practice. Falling behind raises tomorrow's goal; getting ahead lowers it.
+   It runs on the device, so it works offline. */
+const PLAN_DEF = "2027-01-31", PREP_DAYS = 10, MOCK_OFFSETS = [8, 4, 1];
+const addDays = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return today(x); };
+const fmtD = d => new Date(d + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const planState = () => (S.plan = S.plan || { target: PLAN_DEF, day: null, goal: null, met: {} });
+const dayLog = (d = today()) => (S.log = S.log || {}, S.log[d] = S.log[d] || { stops: 0, practice: 0, final: 0 });
+function planShape() {
+  const P = planState(), t = today(), stops = allStops(), left = stops.filter(s => !isDone(s)).length;
+  const learnEnd = addDays(P.target, -PREP_DAYS), daysToExam = dayDiff(t, P.target);
+  const mocks = MOCK_OFFSETS.map(o => addDays(P.target, -o)).filter(d => dayDiff(t, d) >= 0);
+  const learnDays = Math.max(1, dayDiff(t, learnEnd) + 1);
+  return { P, t, left, total: stops.length, learnEnd, daysToExam, mocks, learnDays, prep: dayDiff(learnEnd, t) > 0 };
+}
+function todayGoal() {
+  const P = planState(), t = today();
+  if (P.day === t && P.goal) return P.goal;
+  const sh = planShape(), lg = dayLog(t);
+  const leftAtStart = sh.left + lg.stops; /* count stops done earlier today as part of today's goal */
+  const stops = leftAtStart ? Math.ceil(leftAtStart / (sh.prep ? Math.max(1, dayDiff(t, sh.P.target)) : sh.learnDays)) : 0;
+  P.day = t;
+  P.goal = { stops, practice: sh.prep ? 2 : studiedSkills().length ? 1 : 0, final: sh.mocks.includes(t) ? 1 : 0 };
+  save();
+  return P.goal;
+}
+function goalProgress() {
+  const g = todayGoal(), lg = dayLog();
+  const parts = [[Math.min(lg.stops, g.stops), g.stops], [Math.min(lg.practice, g.practice), g.practice], [Math.min(lg.final, g.final), g.final]];
+  const done = parts.reduce((a, [x]) => a + x, 0), need = parts.reduce((a, [, y]) => a + y, 0);
+  return { g, lg, done, need, pct: need ? Math.round(done / need * 100) : 100, complete: need > 0 && done >= need };
+}
+/* Called after any finished session: log it and mark the day when the goal is reached. */
+function logActivity(kind) {
+  const lg = dayLog(); lg[kind] = (lg[kind] || 0) + 1;
+  const gp = goalProgress(); if (gp.complete) planState().met[today()] = 1;
+  save();
+  return gp;
+}
+function goalCard() {
+  const gp = goalProgress(), { g, lg } = gp, sh = planShape();
+  const row = (ok, txt, btn, id) => `<div class="grow2"><span class="gchk ${ok ? "on" : ""}">${ok ? I.check : ""}</span><span class="gtxt">${txt}</span>${!ok && btn ? `<button class="btn mini" id="${id}">${btn}</button>` : ""}</div>`;
+  const rows = [];
+  if (g.stops) rows.push(row(lg.stops >= g.stops, `Complete ${g.stops} path stop${g.stops > 1 ? "s" : ""} <span class="muted">(${Math.min(lg.stops, g.stops)}/${g.stops})</span>`, "Go", "gstop"));
+  if (g.practice) rows.push(row(lg.practice >= g.practice, `${g.practice} smart practice session${g.practice > 1 ? "s" : ""} <span class="muted">(${Math.min(lg.practice, g.practice)}/${g.practice})</span>`, "Go", "gprac"));
+  if (g.final) rows.push(row(lg.final >= 1, "Take the full final mock exam (120 min)", "Start", "gfinal"));
+  const msg = gp.complete ? "Goal done for today. Nice work." : sh.daysToExam < 0 ? "Your exam date has passed. Set a new one." : `${sh.daysToExam} day${sh.daysToExam === 1 ? "" : "s"} to your exam date · ${sh.left} stop${sh.left === 1 ? "" : "s"} left`;
+  return `<div class="goal ${gp.complete ? "met" : ""}"><div class="goalhead"><div class="ringwrap sm">${ring(gp.pct, 58, 7, gp.complete ? "var(--good)" : "var(--accent)", `Today's goal ${gp.pct}%`)}<div class="ringtxt"><b style="font-size:14px">${gp.pct}%</b></div></div><div style="flex:1;min-width:0"><b>Today's goal</b><div class="small muted">${msg}</div></div><button class="btn ghost mini" id="gplan">Plan</button></div>${rows.join("")}</div>`;
+}
+function wireGoal() {
+  if ($("#gstop")) $("#gstop").onclick = () => { const n = nextStop(); if (n) openStop(n); };
+  if ($("#gprac")) $("#gprac").onclick = () => startMix("quick");
+  if ($("#gfinal")) $("#gfinal").onclick = renderFinalIntro;
+  if ($("#gplan")) $("#gplan").onclick = planSheet;
+}
+function planSheet() {
+  const sh = planShape(), P = sh.P, pace = sh.left ? Math.ceil(sh.left / sh.learnDays) : 0;
+  const met = Object.keys(P.met || {}).length;
+  const heavy = !sh.prep && pace > 5;
+  const ov = document.createElement("div");
+  ov.className = "askov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-labelledby", "plh");
+  const span = Math.max(1, dayDiff(today(), P.target)), lp = Math.max(0, Math.min(100, dayDiff(today(), sh.learnEnd) / span * 100));
+  ov.innerHTML = `<div class="asksheet"><div class="calhead"><h2 id="plh" style="margin:0">Your study plan</h2><button class="iconbtn" id="plx" aria-label="Close">${I.x}</button></div>
+  <label class="small muted" for="pldate" style="display:block;margin:12px 0 4px">Exam date (target)</label><input type="date" id="pldate" value="${P.target}" min="${addDays(today(), 3)}" class="dateinp">
+  <div class="phase"><i style="width:${lp}%"></i><i class="p2" style="width:${100 - lp}%"></i></div>
+  <div class="phaselbl small"><span><b>Learn</b><br>until ${fmtD(sh.learnEnd)}</span><span style="text-align:right"><b>Final prep</b><br>${fmtD(addDays(sh.learnEnd, 1))} to ${fmtD(P.target)}</span></div>
+  <div class="stack small" style="margin:12px 0">
+  <div>· <b>${sh.left}</b> of ${sh.total} path stops left, about <b>${pace}</b> a day${sh.prep ? "" : ` for ${sh.learnDays} day${sh.learnDays === 1 ? "" : "s"}`}.</div>
+  <div>· A smart practice session every day for what's fading or missed; two a day in final prep.</div>
+  <div>· Full mock exams on ${sh.mocks.length ? sh.mocks.map(fmtD).join(", ") : "no remaining days"}. Use the results to focus your practice.</div>
+  <div>· Goals met: <b>${met}</b> day${met === 1 ? "" : "s"}. Today's goal resets each morning and adjusts to where you are.</div></div>
+  ${heavy ? `<p class="note small">That's a heavy pace. Consider moving the date a little later.</p>` : ""}
+  <button class="btn" id="plok">Done</button></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); renderHome(); };
+  ov.querySelector("#plx").onclick = ov.querySelector("#plok").onclick = close;
+  ov.querySelector("#pldate").onchange = ev => { const v = ev.target.value; if (v && dayDiff(today(), v) >= 3) { P.target = v; P.day = null; save(); ov.remove(); planSheet(); } };
+  ov.onclick = ev => { if (ev.target === ov) close(); };
+}
+
 /* ---------- progress tab ---------- */
+const LVNAME = ["Not started", "Recognize", "Apply", "Judge", "Exam-ready"];
+const ring = (pct, size, stroke, color, label) => { const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${label}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--soft)" stroke-width="${stroke}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" ${pct > 0 ? "" : 'stroke-opacity="0"'} stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`; };
 function renderProgress() {
-  const ready = UNITS.filter(u => u.ready);
-  const skills = ready.flatMap(u => lessonIds(u.n).flatMap(l => LESSONS[l].skills));
+  /* Every skill in the course counts, so a domain fills up only as you learn all of it. */
+  const all = UNITS.filter(u => u.ready).flatMap(u => lessonIds(u.n).flatMap(l => LESSONS[l].skills));
   const dom = {};
-  skills.forEach(s => { const d = SKILLS[s].d; (dom[d] = dom[d] || []).push(eff(s)); });
-  const totalM = skills.reduce((a, s) => a + eff(s), 0) / (skills.length * 4);
-  const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length;
-  let h = `<div class="kpis" style="margin-top:0"><div><b>${S.xp}</b><span>total XP</span></div><div><b>${lessonsDone}</b><span>lessons done</span></div><div><b>${liveStreak()}</b><span>day streak</span></div></div>
-  <div class="sect"><h2>Exam domains</h2><p class="muted small" style="margin-top:0">Average mastery of the skills taught so far, next to each domain's exam weight.</p>
-  <div class="doms">${Object.entries(DOMAINS).map(([d, [name, w]]) => { const v = dom[d]; const pct = v ? Math.round(v.reduce((a, b) => a + b, 0) / (v.length * 4) * 100) : null; return `<div class="dom"><div class="domtop"><span>${esc(name)}</span><span class="muted">${w}% of exam</span></div><div class="dbar"><i style="width:${pct || 0}%"></i></div><div class="small muted">${pct === null ? "Not started" : `${pct}% mastery · ${v.length} skill${v.length > 1 ? "s" : ""}`}</div></div>`; }).join("")}</div></div>
-  <p class="small muted">Overall: ${Math.round(totalM * 100)}% across ${skills.length} skills. Levels: Recognize → Apply → Judge → Exam-ready. Skills fade if you skip practice past their interval. Streak freezes: ${S.streak.freezes} (one per 7-day streak, up to 2).</p>`;
-  for (const u of ready) {
-    h += `<div class="sect"><h2>Unit ${u.n} · ${esc(u.title)}</h2>`;
-    for (const l of lessonIds(u.n)) h += `<div class="small" style="font-weight:700;margin:12px 0 4px">${l} ${esc(LESSONS[l].title)}</div>${skillRows(LESSONS[l].skills)}`;
-    h += `</div>`;
-  }
+  all.forEach(s => { const d = SKILLS[s].d; (dom[d] = dom[d] || []).push(eff(s)); });
+  const dp = d => dom[d] ? Math.round(dom[d].reduce((a, b) => a + b, 0) / (dom[d].length * 4) * 100) : 0;
+  const ready = Math.round(Object.entries(DOMAINS).reduce((a, [d, [, w]]) => a + dp(d) * w, 0) / Object.values(DOMAINS).reduce((a, [, w]) => a + w, 0));
+  const col = p => p >= 75 ? "var(--good)" : p >= 40 ? "#d9a400" : "var(--accent)";
+  const fr = S.final && S.final.hist && S.final.hist.length ? S.final.hist[S.final.hist.length - 1] : null;
+  const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length, totalL = Object.keys(LESSONS).length;
+  let h = `<div class="hero"><div class="ringwrap">${ring(ready, 168, 16, col(ready), `Exam readiness ${ready}%`)}<div class="ringtxt"><b>${ready}%</b><span>exam ready</span></div></div>
+  <p class="muted small" style="margin:6px 0 0">Weighted by each domain's share of the exam.${fr ? ` Last mock exam: <b style="color:var(${fr.scaled >= PASS_SCALED ? "--good" : "--bad"})">${fr.scaled}</b> (720 passes).` : ""}</p></div>
+  <div class="kpis"><div><b>${lessonsDone}<small>/${totalL}</small></b><span>lessons</span></div><button id="streakbig"><b>${liveStreak()}</b><span>day streak ›</span></button><div><b>${S.xp}</b><span>XP</span></div></div>
+  <div class="dgrid">${Object.entries(DOMAINS).map(([d, [name, w]]) => { const p = dp(d);
+    /* Same skill levels as everywhere else, shown as how many of the domain's skills sit at each level. */
+    const lv = [0, 0, 0, 0, 0]; (dom[d] || []).forEach(m => lv[Math.min(4, Math.floor(m))]++); const n = (dom[d] || []).length || 1;
+    return `<div class="dcard"><div class="ringwrap sm">${ring(p, 76, 9, col(p), `${name}: ${p}%`)}<div class="ringtxt"><b>${p}%</b></div></div><div style="flex:1;min-width:0"><div class="dname">${esc(name)}</div><div class="small muted">${w}% of the exam · ${n} skills</div><div class="lvbar" role="img" aria-label="${lv.map((c, i) => `${c} ${LVNAME[i]}`).join(", ")}">${lv.map((c, i) => c ? `<i class="l${i}" style="flex:${c}"></i>` : "").join("")}</div></div></div>`; }).join("")}</div>
+  <div class="lvkey small">${LVNAME.map((t, i) => `<span><i class="l${i}"></i>${t}</span>`).join("")}</div>
+  <p class="small muted">Each bar shows how many of the domain's skills are at each level. Skills fade if you skip practice for too long.</p>`;
   shell("Progress", h);
+  $("#streakbig").onclick = streakSheet;
 }
 
 /* ---------- backup tab ---------- */
