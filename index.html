@@ -14662,7 +14662,7 @@ function renderHome() {
 /* ---------- path tab ---------- */
 function renderPath() {
   const n = nextStop();
-  let h = goalCard();
+  let h = "";
   for (const u of UNITS) {
     if (!u.ready) continue;
     h += `<section class="unit"><div class="unithead"><b>Unit ${u.n}</b><span>${esc(u.title)}</span><small>${esc(u.blurb)}</small></div>`;
@@ -14681,7 +14681,6 @@ function renderPath() {
   }
   h += `<h2 style="margin-top:4px">Coming next</h2><p class="muted small" style="margin-top:0">These units unlock as they're written and once you pass the checkpoint before them.</p><div class="lockedlist">${UNITS.filter(u => !u.ready).map(u => `<div><span>${u.n}. ${esc(u.title)}</span><span>${u.lessons} lessons</span></div>`).join("")}</div>`;
   shell("Path", h);
-  wireGoal();
   const map = Object.fromEntries(allStops().map(s => [s.id, s]));
   app.querySelectorAll(".stop:not([disabled])").forEach(b => b.onclick = () => openStop(map[b.dataset.id]));
   const nb = app.querySelector(".stop.next");
@@ -15411,7 +15410,7 @@ function planSheet() {
   ${heavy ? `<p class="note small">That's a heavy pace. Consider moving the date a little later.</p>` : ""}
   <button class="btn" id="plok">Done</button></div>`;
   document.body.appendChild(ov);
-  const close = () => { ov.remove(); renderHome(); };
+  const close = () => { ov.remove(); renderProgress(); };
   ov.querySelector("#plx").onclick = ov.querySelector("#plok").onclick = close;
   ov.querySelector("#pldate").onchange = ev => { const v = ev.target.value; if (v && dayDiff(today(), v) >= 3) { P.target = v; P.day = null; save(); ov.remove(); planSheet(); } };
   ov.onclick = ev => { if (ev.target === ov) close(); };
@@ -15431,7 +15430,7 @@ function renderProgress() {
   const col = p => p >= 75 ? "var(--good)" : p >= 40 ? "#d9a400" : "var(--accent)";
   const fr = S.final && S.final.hist && S.final.hist.length ? S.final.hist[S.final.hist.length - 1] : null;
   const lessonsDone = Object.keys(S.done).filter(k => LESSONS[k]).length, totalL = Object.keys(LESSONS).length;
-  let h = `<div class="hero"><div class="ringwrap">${ring(ready, 168, 16, col(ready), `Exam readiness ${ready}%`)}<div class="ringtxt"><b>${ready}%</b><span>exam ready</span></div></div>
+  let h = goalCard() + `<div class="hero"><div class="ringwrap">${ring(ready, 168, 16, col(ready), `Exam readiness ${ready}%`)}<div class="ringtxt"><b>${ready}%</b><span>exam ready</span></div></div>
   <p class="muted small" style="margin:6px 0 0">Weighted by each domain's share of the exam.${fr ? ` Last mock exam: <b style="color:var(${fr.scaled >= PASS_SCALED ? "--good" : "--bad"})">${fr.scaled}</b> (720 passes).` : ""}</p></div>
   <div class="kpis"><div><b>${lessonsDone}<small>/${totalL}</small></b><span>lessons</span></div><button id="streakbig"><b>${liveStreak()}</b><span>day streak ›</span></button><div><b>${S.xp}</b><span>XP</span></div></div>
   <div class="dgrid">${Object.entries(DOMAINS).map(([d, [name, w]]) => { const p = dp(d);
@@ -15441,6 +15440,7 @@ function renderProgress() {
   <div class="lvkey small">${LVNAME.map((t, i) => `<span><i class="l${i}"></i>${t}</span>`).join("")}</div>
   <p class="small muted">Each bar shows how many of the domain's skills are at each level. Skills fade if you skip practice for too long.</p>`;
   shell("Progress", h);
+  wireGoal();
   $("#streakbig").onclick = streakSheet;
 }
 
