@@ -14652,7 +14652,7 @@ function navBar() {
 function shell(title, body) {
   app.innerHTML = topBar(title) + `<main class="withnav">${body}</main>` + navBar();
   $("#streakbtn").onclick = streakSheet;
-  app.querySelectorAll(".tab").forEach(b => b.onclick = () => { TAB = b.dataset.tab; renderHome(); window.scrollTo(0, 0); });
+  app.querySelectorAll(".tab").forEach(b => b.onclick = () => { TAB = b.dataset.tab; window.scrollTo(0, 0); renderHome(); });
 }
 function renderHome() {
   if (TAB === "practice") return renderPractice();
@@ -14688,18 +14688,18 @@ function renderPath() {
   const nb = app.querySelector(".stop.next");
   if (nb) {
     nb.scrollIntoView({ block: "center" });
+    requestAnimationFrame(() => nb.scrollIntoView({ block: "center" }));
     /* A floating button above the tab bar brings the current stop back into view whenever it scrolls off screen. */
     const jb = document.createElement("button");
     jb.className = "jumpbtn"; jb.id = "jump"; jb.hidden = true;
     app.appendChild(jb);
     jb.onclick = () => nb.scrollIntoView({ block: "center", behavior: "smooth" });
-    if (window.JUMPIO) JUMPIO.disconnect();
-    window.JUMPIO = new IntersectionObserver(([en]) => {
-      jb.hidden = en.isIntersecting;
-      const up = en.boundingClientRect.top < 0;
-      jb.innerHTML = `<span aria-hidden="true">${up ? "↑" : "↓"}</span> Jump to where you are`;
-    });
-    JUMPIO.observe(nb);
+    const upd = () => { if (!nb.isConnected) return window.removeEventListener("scroll", upd);
+      const r = nb.getBoundingClientRect(), vis = r.bottom > 0 && r.top < innerHeight - 90;
+      jb.hidden = vis;
+      if (!vis) jb.innerHTML = `<span aria-hidden="true">${r.top < 0 ? "↑" : "↓"}</span> Jump to where you are`; };
+    if (window.JUMPUPD) window.removeEventListener("scroll", JUMPUPD);
+    window.JUMPUPD = upd; window.addEventListener("scroll", upd, { passive: true }); upd();
   }
 }
 function openStop(st) {
