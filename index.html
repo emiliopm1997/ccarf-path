@@ -14391,6 +14391,7 @@ RZ("12.5b-4", { reasons: ["A held-out calibration set should also look like the 
 RZ("12.6a-4", { reasons: ["Receipts are a different document type from most of the volume", "Overall accuracy is a useful headline for the whole pipeline", "A small segment can be far worse without moving the average much"], ra: 2, xp: { 0: "True, and that's a reason to look, but being different doesn't show they're worse; at 3% of volume, receipts could be far worse without moving the average.", 1: "True, but a headline hides segments; at 3% of volume, receipts could fail badly while the overall number barely moves." } });
 RZ("12.7b-4", { reasons: ["Each segment that meets the bar can be automated on its own", "Receipts can stay with human review while they're improved", "Automating invoices sooner saves reviewer time"], ra: 0, xp: { 1: "True, but that's what happens to receipts; the reason invoices can go now is that each segment is validated and automated on its own.", 2: "True, that's the payoff, but it isn't the justification; invoices met the bar, and each passing segment can be automated on its own." } });
 
+const APP_VERSION = "16";
 /* ---------- state & storage ---------- */
 const KEY = "ccarf-path-v1";
 const blank = () => ({ v: 2, xp: 0, streak: { n: 0, last: null, freezes: 0 }, done: {}, cps: {}, sk: {}, seen: {}, missedQ: {}, days: {}, final: { run: null, hist: [], seen: {} } });
@@ -14687,8 +14688,12 @@ function renderPath() {
   app.querySelectorAll(".stop:not([disabled])").forEach(b => b.onclick = () => openStop(map[b.dataset.id]));
   const nb = app.querySelector(".stop.next");
   if (nb) {
-    nb.scrollIntoView({ block: "center" });
-    requestAnimationFrame(() => nb.scrollIntoView({ block: "center" }));
+    /* Put the current stop in the middle of the screen. Repeat a few times while the layout settles,
+       since phones can reset the scroll right after a tab switch. Stops as soon as you scroll yourself. */
+    const centre = () => { if (!nb.isConnected) return; const y = nb.getBoundingClientRect().top + window.scrollY - (innerHeight - nb.offsetHeight) / 2; window.scrollTo(0, Math.max(0, y)); document.documentElement.scrollTop = Math.max(0, y); };
+    let touched = false; const stopIt = () => { touched = true; };
+    window.addEventListener("touchstart", stopIt, { once: true, passive: true }); window.addEventListener("wheel", stopIt, { once: true, passive: true });
+    centre(); requestAnimationFrame(centre); [60, 200, 450].forEach(ms => setTimeout(() => { if (!touched) centre(); }, ms));
     /* A floating button above the tab bar brings the current stop back into view whenever it scrolls off screen. */
     const jb = document.createElement("button");
     jb.className = "jumpbtn"; jb.id = "jump"; jb.hidden = true;
@@ -15472,7 +15477,8 @@ function decode(code) {
 function renderBackup() {
   shell("Backup", `<div class="sect"><h2>Back up your progress</h2><p class="muted small">${CLOUD ? "Progress syncs to your Claude account automatically." : "Progress is saved on this device, even offline."} Copy this code somewhere safe to restore it later or on another phone.</p><textarea id="code" readonly aria-label="Backup code"></textarea><div style="margin-top:10px"><button class="btn" id="copy">Copy backup code</button></div></div>
   <div class="sect"><h2>Restore from a code</h2><p class="muted small">This replaces the progress on this device.</p><textarea id="incode" aria-label="Paste backup code" placeholder="Paste a CCARF1. code"></textarea><div id="restorebox" style="margin-top:10px"><button class="btn ghost" id="restore">Restore</button></div></div>
-  <div class="sect"><h2>Start over</h2><div id="resetbox"><button class="btn ghost" id="reset">Reset all progress</button></div></div>`);
+  <div class="sect"><h2>Start over</h2><div id="resetbox"><button class="btn ghost" id="reset">Reset all progress</button></div></div>
+  <p class="small muted center">App version ${APP_VERSION}</p>`);
   $("#code").value = encode();
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText($("#code").value); toast("Backup code copied"); } catch (e) { $("#code").select(); toast("Select the code and copy it"); } };
   $("#restore").onclick = () => {
